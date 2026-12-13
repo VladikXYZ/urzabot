@@ -1,0 +1,2377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ancap Vectors — 2D Map, Urza RAG &amp; Books</title>
+  <style>
+    :root {
+      --black: #000000;
+      --bg: #000000;
+      --surface: #0a0a0c;
+      --card: #111114;
+      --card-hover: #19191f;
+      --border: #222229;
+      --border-strong: #363640;
+      --white: #fafafa;
+      --text: #e4e4e7;
+      --text-muted: #d4d4d8;
+      --gray: #a1a1aa;
+      --gray-dim: #71717a;
+      --gray-bg: rgba(161, 161, 170, 0.14);
+      --gray-btn-bg: #1e1e24;
+      --gray-btn-hover: #2a2a33;
+      --yellow: #facc15;
+      --yellow-hover: #fde047;
+      --yellow-dim: rgba(250, 204, 21, 0.14);
+      --yellow-ink: #000000;
+      --orange: #f97316;
+      --orange-dim: rgba(249, 115, 22, 0.16);
+      --map-bg: #000000;
+      --hud-bg: rgba(0, 0, 0, 0.88);
+      --rag-bg: linear-gradient(135deg, rgba(250, 204, 21, 0.09), #0b0b0e);
+      --step-bg: rgba(0, 0, 0, 0.7);
+      --modal-bg: rgba(0, 0, 0, 0.94);
+      --banner-text: #fef08a;
+      --radius: 11px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html[data-theme="light"] {
+      --black: #ffffff;
+      --bg: #ffffff;
+      --surface: #f4f4f5;
+      --card: #ffffff;
+      --card-hover: #f4f4f5;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --white: #09090b;
+      --text: #18181b;
+      --text-muted: #27272a;
+      --gray: #52525b;
+      --gray-dim: #71717a;
+      --gray-bg: rgba(82, 82, 91, 0.1);
+      --gray-btn-bg: #e4e4e7;
+      --gray-btn-hover: #d4d4d8;
+      --yellow: #ca8a04;
+      --yellow-hover: #eab308;
+      --yellow-dim: rgba(234, 179, 8, 0.16);
+      --yellow-ink: #09090b;
+      --orange: #ea580c;
+      --orange-dim: rgba(234, 88, 12, 0.13);
+      --map-bg: #fafafa;
+      --hud-bg: rgba(255, 255, 255, 0.92);
+      --rag-bg: linear-gradient(135deg, rgba(250, 204, 21, 0.18), #ffffff);
+      --step-bg: #f4f4f5;
+      --modal-bg: rgba(255, 255, 255, 0.96);
+      --banner-text: #854d0e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) var(--bg);
+    }
+
+    *::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    *::-webkit-scrollbar-track {
+      background: var(--bg);
+    }
+    *::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+      border: 1.5px solid var(--bg);
+    }
+    *::-webkit-scrollbar-thumb:hover {
+      background: var(--yellow);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    @media (max-width: 900px) {
+      body { overflow: auto; }
+    }
+
+    a { color: var(--yellow); text-decoration: none; }
+    a:hover { text-decoration: underline; color: var(--yellow-hover); }
+
+    header {
+      background: var(--black);
+      border-bottom: 1px solid var(--border);
+      padding: 0.65rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-shrink: 0;
+    }
+
+    .ancap-flag {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--yellow) 50%, #111114 50%);
+      border: 1.5px solid var(--yellow);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.22);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--white);
+    }
+    .brand-title span { color: var(--yellow); }
+
+    .search-bar {
+      flex: 1 1 320px;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    #queryInput {
+      flex: 1 1 200px;
+      min-width: 140px;
+      background: var(--surface);
+      color: var(--white);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0.54rem 0.82rem;
+      font-size: 0.91rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #queryInput::placeholder { color: var(--gray-dim); }
+    #queryInput:focus {
+      outline: none;
+      border-color: var(--yellow);
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.16);
+    }
+
+    .k-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0.2rem 0.28rem 0.2rem 0.5rem;
+      flex-shrink: 0;
+    }
+    .k-box label {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--yellow);
+      margin-right: 0.12rem;
+    }
+    .k-step-btn {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      justify-content: center;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .k-step-btn:hover {
+      background: var(--yellow-dim);
+      border-color: var(--yellow);
+      color: var(--yellow);
+    }
+    #kInput {
+      width: 34px;
+      background: transparent;
+      border: none;
+      color: var(--white);
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      font-weight: 700;
+      text-align: center;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    #kInput::-webkit-outer-spin-button,
+    #kInput::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    #kInput:focus { outline: none; }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+    .lang-toggle button {
+      border: none;
+      background: transparent;
+      color: var(--gray);
+      padding: 0.35rem 0.6rem;
+      font-size: 0.77rem;
+      font-family: var(--mono);
+      font-weight: 800;
+      border-radius: 7px;
+    }
+    .lang-toggle button:hover { background: rgba(255, 255, 255, 0.05); color: var(--white); }
+    .lang-toggle button.active { background: var(--yellow); color: var(--black); }
+
+    button, .btn-link {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0.52rem 0.82rem;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      text-decoration: none;
+    }
+    button:hover, .btn-link:hover {
+      background: var(--card-hover);
+      border-color: var(--gray);
+      text-decoration: none;
+    }
+    button:disabled { opacity: 0.55; cursor: wait; }
+
+    button.primary { background: var(--yellow); color: var(--yellow-ink); border-color: var(--yellow); }
+    button.primary:hover { background: var(--yellow-hover); border-color: var(--yellow-hover); }
+
+    button.gray-solid { background: var(--gray-btn-bg); color: var(--white); border-color: var(--border-strong); }
+    button.gray-solid:hover { background: var(--gray-btn-hover); border-color: var(--gray); }
+
+    button.yellow-btn, .btn-link.yellow-btn {
+      background: var(--yellow-dim);
+      color: var(--yellow);
+      border-color: rgba(250, 204, 21, 0.42);
+    }
+    button.yellow-btn:hover, .btn-link.yellow-btn:hover { background: rgba(250, 204, 21, 0.24); color: var(--yellow-hover); }
+
+    button.orange-btn, .btn-link.orange-btn {
+      background: var(--orange-dim);
+      color: var(--orange);
+      border-color: rgba(249, 115, 22, 0.42);
+    }
+    button.orange-btn:hover, .btn-link.orange-btn:hover { background: rgba(249, 115, 22, 0.26); color: #fb923c; }
+
+    button.sm, .btn-link.sm {
+      padding: 0.24rem 0.55rem;
+      font-size: 0.74rem;
+      border-radius: 7px;
+    }
+
+    button.active-toggle {
+      border-color: var(--yellow);
+      color: var(--yellow);
+      background: var(--yellow-dim);
+    }
+
+    .status-pills { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      padding: 0.2rem 0.54rem;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      background: var(--card);
+      color: var(--gray);
+      border: 1px solid var(--border);
+    }
+    .pill.yellow { background: var(--yellow-dim); color: var(--yellow); border-color: rgba(250, 204, 21, 0.38); }
+    .pill.gray { background: var(--gray-bg); color: var(--text); border-color: rgba(161, 161, 170, 0.38); }
+    .pill.orange { background: var(--orange-dim); color: var(--orange); border-color: rgba(249, 115, 22, 0.42); }
+    .pill.dim { background: rgba(113, 113, 122, 0.12); color: var(--gray-dim); border-color: var(--border); }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+    #advDrawer {
+      display: none;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.8rem 1.05rem;
+      z-index: 15;
+    }
+    #advDrawer.open { display: block; }
+
+    .adv-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.8rem 1.05rem;
+      font-size: 0.82rem;
+    }
+    .ctrl { display: flex; align-items: center; gap: 0.4rem; }
+    .ctrl label {
+      color: var(--gray);
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    select, input[type="number"].adv-num, input[type="text"].filter-inp {
+      background: var(--black);
+      color: var(--white);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0.32rem 0.52rem;
+      font-size: 0.82rem;
+      font-family: inherit;
+    }
+    input[type="number"].adv-num { width: 64px; font-family: var(--mono); }
+
+    .range-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .range-val {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--yellow);
+      min-width: 2.3rem;
+      text-align: right;
+    }
+    input[type="range"].sleek-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 96px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].sleek-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--yellow);
+      border: 2px solid var(--black);
+      box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    input[type="range"].sleek-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+      background: var(--yellow-hover);
+    }
+    input[type="range"].sleek-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--yellow);
+      border: 2px solid var(--black);
+      cursor: pointer;
+    }
+
+    .adv-models-bar {
+      margin-top: 0.65rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .adv-models-label {
+      color: var(--gray);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.22rem 0.56rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--black);
+      color: var(--gray-dim);
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip.active.ancap { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
+    .chip.active.anag { background: var(--gray-bg); border-color: var(--gray); color: var(--text); }
+    .chip.active.article { background: var(--orange-dim); border-color: var(--orange); color: var(--orange); }
+
+    .check { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--gray); cursor: pointer; user-select: none; }
+    .check input { accent-color: var(--yellow); }
+
+    .sql-preview {
+      margin-top: 0.65rem;
+      background: var(--black);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--yellow);
+      white-space: pre-wrap;
+      overflow-x: auto;
+      display: none;
+    }
+    .sql-preview.visible { display: block; }
+
+    #banner {
+      display: none;
+      padding: 0.55rem 1.05rem;
+      font-size: 0.83rem;
+      border-bottom: 1px solid var(--yellow);
+      background: var(--yellow-dim);
+      color: var(--banner-text);
+    }
+
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(260px, var(--map-col, 55fr)) 6px minmax(300px, var(--res-col, 45fr));
+    }
+
+    .split-handle {
+      background: var(--border);
+      cursor: col-resize;
+      position: relative;
+      transition: background 0.14s ease;
+      user-select: none;
+      touch-action: none;
+    }
+    .split-handle::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 2px;
+      height: 36px;
+      border-radius: 999px;
+      background: var(--gray-dim);
+      opacity: 0.7;
+    }
+    .split-handle:hover, .split-handle.dragging {
+      background: var(--yellow);
+    }
+    .split-handle:hover::after, .split-handle.dragging::after {
+      background: var(--black);
+      opacity: 1;
+    }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; display: flex; flex-direction: column; }
+      .split-handle { display: none; }
+      .map-pane { height: 46vh; min-height: 300px; border-right: none; border-bottom: 1px solid var(--border); }
+      .results-pane { overflow: visible !important; }
+    }
+
+    .map-pane {
+      position: relative;
+      min-width: 0;
+      background: var(--map-bg);
+      overflow: hidden;
+    }
+    #mapCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    #mapCanvas:active { cursor: grabbing; }
+
+    .map-hud-top {
+      position: absolute;
+      top: 0.7rem; left: 0.7rem; right: 0.7rem;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; gap: 0.45rem; flex-wrap: wrap;
+    }
+    .map-hud-group { display: flex; align-items: center; gap: 0.4rem; pointer-events: auto; }
+
+    .map-legend {
+      position: absolute;
+      bottom: 0.7rem; left: 0.7rem;
+      display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;
+      background: var(--hud-bg);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.34rem 0.78rem;
+      font-size: 0.74rem; color: var(--gray);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 0.32rem; font-weight: 600; }
+
+    .map-tooltip {
+      position: absolute; pointer-events: none;
+      background: var(--hud-bg);
+      border: 1px solid var(--yellow);
+      border-radius: 9px; padding: 0.45rem 0.68rem;
+      font-size: 0.78rem; max-width: 300px;
+      display: none; z-index: 12;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .results-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg); }
+    .results-topbar {
+      padding: 0.7rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 0.5rem; flex-wrap: wrap;
+    }
+    .results-scroll { flex: 1; overflow-y: auto; padding: 0.85rem 1rem 1.5rem; }
+
+    /* RAG card + interactive stepper */
+    .rag-card {
+      background: var(--rag-bg);
+      border: 1.5px solid var(--yellow);
+      border-radius: var(--radius);
+      padding: 0.85rem 0.95rem;
+      margin-bottom: 0.85rem;
+      display: none;
+    }
+    .rag-card.visible { display: block; }
+    .rag-card.search-mode {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+    }
+    .rag-card.loading { box-shadow: 0 0 22px rgba(250, 204, 21, 0.16); }
+
+    .rag-query-line {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--white);
+      margin-bottom: 0.45rem;
+      word-break: break-word;
+    }
+    .rag-card.search-mode .rag-query-line { margin-bottom: 0; }
+    .rag-chunk-preview {
+      margin-top: 0.3rem;
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: var(--gray);
+      white-space: pre-wrap;
+    }
+    .rag-answer-section {
+      margin-top: 0.5rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid rgba(250, 204, 21, 0.2);
+    }
+
+    .rag-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+    .rag-steps { display: flex; align-items: center; gap: 0.38rem; flex-wrap: wrap; margin-bottom: 0.5rem; font-family: var(--mono); font-size: 0.71rem; }
+
+    .rag-step {
+      display: inline-flex; align-items: center; gap: 0.28rem;
+      padding: 0.15rem 0.45rem; border-radius: 6px;
+      background: var(--step-bg); border: 1px solid var(--border);
+      color: var(--gray-dim); transition: all 0.2s ease;
+    }
+    .rag-step.active { border-color: var(--yellow); color: var(--yellow); background: var(--yellow-dim); }
+    .rag-step.done { border-color: rgba(250, 204, 21, 0.35); color: var(--text); background: rgba(250, 204, 21, 0.08); }
+
+    .spin {
+      width: 9px; height: 9px;
+      border: 1.8px solid rgba(250, 204, 21, 0.25);
+      border-top-color: var(--yellow);
+      border-radius: 50%; display: inline-block;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .rag-progress-wrap { display: none; margin-bottom: 0.6rem; }
+    .rag-progress-wrap.visible { display: block; }
+    .rag-progress-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--gray); margin-bottom: 0.3rem; font-family: var(--mono); }
+    .rag-progress-track { width: 100%; height: 5px; background: var(--black); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .rag-progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #ca8a04, var(--yellow), #fef08a);
+      background-size: 200% 100%;
+      animation: shimmer-bar 1.8s linear infinite;
+      transition: width 0.25s ease;
+    }
+    @keyframes shimmer-bar { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .skeleton-lines { display: flex; flex-direction: column; gap: 0.42rem; padding: 0.15rem 0; }
+    .skel-line {
+      height: 11px; border-radius: 6px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(250,204,21,0.16) 50%, rgba(255,255,255,0.05) 75%);
+      background-size: 200% 100%;
+      animation: shimmer-bar 1.4s ease-in-out infinite;
+    }
+
+    .rag-body { font-size: 0.88rem; color: var(--white); white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
+    .stream-cursor {
+      display: inline-block; width: 8px; height: 1em; background: var(--yellow);
+      vertical-align: -2px; margin-left: 2px; border-radius: 2px;
+      animation: blink 0.8s steps(2, start) infinite;
+    }
+    @keyframes blink { to { visibility: hidden; } }
+
+    .query-banner {
+      background: var(--surface);
+      border: 1px solid rgba(250, 204, 21, 0.4);
+      border-radius: var(--radius);
+      padding: 0.7rem 0.85rem;
+      margin-bottom: 0.8rem;
+    }
+    .query-banner-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
+
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.78rem 0.88rem;
+      margin-bottom: 0.62rem;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .result-card:hover, .result-card.hovered { background: var(--card-hover); border-color: var(--yellow); }
+    .result-card.filter-kept { border-left: 3px solid var(--yellow); }
+    .result-card.filter-dropped { opacity: 0.5; }
+    .result-card.filter-dropped:hover { opacity: 0.92; }
+
+    .res-head { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.38rem; }
+    .res-badges { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+    .score-area { display: flex; align-items: center; gap: 0.45rem; font-family: var(--mono); font-size: 0.78rem; color: var(--white); }
+    .score-bar { width: 72px; height: 6px; background: var(--black); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .score-fill { height: 100%; background: linear-gradient(90deg, #a1a1aa, var(--yellow)); border-radius: 999px; }
+
+    .res-title { font-size: 0.89rem; font-weight: 700; color: var(--white); margin-bottom: 0.22rem; }
+    .res-subtitle { font-size: 0.77rem; color: var(--yellow); margin-bottom: 0.32rem; font-weight: 600; }
+    .res-text { font-size: 0.83rem; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; }
+    .res-text.expandable, .res-text-en.expandable {
+      cursor: pointer;
+      border-radius: 6px;
+      transition: background 0.12s ease;
+    }
+    .res-text.expandable:hover, .res-text-en.expandable:hover {
+      background: rgba(250, 204, 21, 0.05);
+    }
+    .expand-hint {
+      color: var(--yellow);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      margin-left: 0.25rem;
+      opacity: 0.85;
+    }
+    .res-text-en {
+      margin-top: 0.42rem; padding-top: 0.42rem;
+      border-top: 1px dashed var(--border-strong);
+      font-size: 0.8rem; color: var(--gray);
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .res-footer { margin-top: 0.5rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+    .res-actions { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+
+    /* Fullscreen Book Reader & Articles Library Modal */
+    #readerModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--modal-bg);
+      backdrop-filter: blur(8px);
+      flex-direction: column;
+    }
+    #readerModal.open { display: flex; }
+
+    .reader-topbar {
+      background: var(--black);
+      border-bottom: 1px solid var(--border);
+      padding: 0.7rem 1.15rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .reader-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .reader-tabs button.active {
+      background: var(--yellow);
+      color: var(--black);
+      border-color: var(--yellow);
+    }
+
+    .reader-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 330px 1fr;
+    }
+
+    @media (max-width: 820px) {
+      .reader-body { grid-template-columns: 1fr; }
+      .reader-sidebar { max-height: 36vh; border-right: none !important; border-bottom: 1px solid var(--border); }
+    }
+
+    .reader-sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 0.85rem;
+    }
+
+    .toc-chapter {
+      margin-bottom: 0.65rem;
+    }
+
+    .toc-ch-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--yellow);
+      padding: 0.3rem 0.45rem;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .toc-ch-title:hover { background: rgba(250, 204, 21, 0.08); }
+    .toc-ch-title.active { background: var(--yellow-dim); }
+
+    .toc-sub-list {
+      margin-left: 0.65rem;
+      border-left: 1px solid var(--border-strong);
+      padding-left: 0.5rem;
+      margin-top: 0.2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .toc-sub {
+      font-size: 0.78rem;
+      color: var(--gray);
+      padding: 0.25rem 0.45rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .toc-sub:hover { color: var(--white); background: rgba(255,255,255,0.05); }
+    .toc-sub.active { color: var(--black); background: var(--yellow); font-weight: 700; }
+
+    .reader-content {
+      overflow-y: auto;
+      padding: 1.8rem 2.2rem 3rem;
+      background: var(--bg);
+    }
+
+    .reader-article {
+      max-width: 74ch;
+      margin: 0 auto;
+    }
+
+    .reader-book-label {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--yellow);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 0.4rem;
+    }
+
+    .reader-h1 {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--white);
+      margin-bottom: 0.35rem;
+      line-height: 1.25;
+    }
+
+    .reader-h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--yellow);
+      margin-bottom: 1.2rem;
+    }
+
+    .reader-prose {
+      font-size: 1rem;
+      line-height: 1.78;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .reader-para {
+      margin: 0 0 1rem 0;
+      white-space: pre-wrap;
+    }
+
+    .reader-para.highlighted {
+      background: rgba(250, 204, 21, 0.14);
+      border-left: 3px solid var(--yellow);
+      border-radius: 0 8px 8px 0;
+      padding: 0.6rem 0.9rem;
+      margin-left: -0.9rem;
+      margin-right: -0.4rem;
+      color: var(--white);
+      box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.22);
+    }
+
+    .reader-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      gap: 0.5rem;
+    }
+
+    .articles-list-wrap {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .art-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 0.85rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 0.45rem;
+      color: var(--white);
+    }
+    .art-row:hover { border-color: var(--yellow); background: var(--card-hover); text-decoration: none; }
+    .art-date { font-family: var(--mono); font-size: 0.74rem; color: var(--gray); flex-shrink: 0; }
+
+    .muted { color: var(--gray); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="ancap-flag" title="Ancap Vector DB"></div>
+      <div class="brand-title">ANCAP <span>VECTORS</span></div>
+    </div>
+
+    <form class="search-bar" id="searchForm">
+      <input
+        id="queryInput"
+        type="text"
+        autocomplete="off"
+        placeholder="Ask or search by meaning (Czech or English, e.g. Proč selhává centrální plánování?)..."
+      />
+
+      <div class="header-actions">
+        <div class="k-box" title="Number of nearest neighbors">
+          <label for="kInput">K</label>
+          <button type="button" class="k-step-btn" id="kDecBtn" aria-label="Decrease K">−</button>
+          <input id="kInput" type="number" min="1" max="50" value="8" />
+          <button type="button" class="k-step-btn" id="kIncBtn" aria-label="Increase K">+</button>
+        </div>
+
+        <div class="lang-toggle" role="group" aria-label="Text language" title="Switch displayed text & AI answer language">
+          <button type="button" id="langBtnCs" class="active" data-lang="cs">CS</button>
+          <button type="button" id="langBtnEn" data-lang="en">EN</button>
+        </div>
+
+        <button type="submit" class="gray-solid" id="searchBtn">Search</button>
+        <button type="button" class="primary" id="askAiBtn" title="Search + answer as Urza">Ask AI</button>
+        <button type="button" class="yellow-btn" id="openReaderBtn" title="Read full books & browse Urza articles">Library</button>
+        <button type="button" id="advBtn"><span class="dot" id="advDot" style="background:var(--gray-dim);"></span>Advanced</button>
+        <button type="button" id="themeToggleBtn" title="Toggle light / dark mode" aria-label="Toggle light / dark mode">☀</button>
+      </div>
+    </form>
+  </header>
+
+  <section id="advDrawer">
+    <div class="adv-grid">
+      <div class="ctrl">
+        <label for="metricSel">Metric</label>
+        <select id="metricSel">
+          <option value="ip" selected>Inner Product (&lt;#&gt;)</option>
+          <option value="cosine">Cosine (&lt;=&gt;)</option>
+          <option value="l2">L2 (&lt;-&gt;)</option>
+        </select>
+      </div>
+
+      <div class="ctrl">
+        <label for="efInput">ef_search</label>
+        <div class="range-wrap">
+          <input id="efInput" class="sleek-slider" type="range" min="10" max="200" step="2" value="64" />
+          <span class="range-val" id="efVal">64</span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <label>Sources</label>
+        <span class="chip active ancap" data-cat="ancap">Anarchokapitalismus</span>
+        <span class="chip active anag" data-cat="anag">Anarchoagorismus</span>
+        <span class="chip active article" data-cat="article">Articles</span>
+      </div>
+
+      <div class="ctrl">
+        <label for="langSel">Display</label>
+        <select id="langSel">
+          <option value="cs" selected>Czech</option>
+          <option value="en">English</option>
+          <option value="both">CS + EN</option>
+        </select>
+      </div>
+
+      <div class="ctrl">
+        <label for="ragChunksInput">RAG chunks</label>
+        <div class="range-wrap">
+          <input id="ragChunksInput" class="sleek-slider" type="range" min="1" max="8" step="1" value="6" />
+          <span class="range-val" id="ragChunksVal">6</span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <label for="maxTokInput">Max tokens</label>
+        <div class="range-wrap">
+          <input id="maxTokInput" class="sleek-slider" type="range" min="64" max="1024" step="32" value="256" />
+          <span class="range-val" id="maxTokVal">256</span>
+        </div>
+      </div>
+
+      <label class="check" title="Use Jina-Reranker-v2-base-multilingual Q8 to score &amp; drop off-topic chunks before answering">
+        <input type="checkbox" id="llmFilterChk" checked /> Jina Reranker filter
+      </label>
+
+      <label class="check" title="Use 'task: search result | query: ' prefix for EmbeddingGemma 2">
+        <input type="checkbox" id="usePrefixChk" checked /> Gemma prefix
+      </label>
+
+      <label class="check">
+        <input type="checkbox" id="exclTitleChk" /> Exclude same title
+      </label>
+
+      <label class="check">
+        <input type="checkbox" id="showSqlChk" /> Show SQL
+      </label>
+    </div>
+
+    <div class="adv-models-bar">
+      <span class="adv-models-label">Models &amp; Index</span>
+      <div class="status-pills">
+        <span class="pill yellow" id="countPill">...</span>
+        <span class="pill" id="embedPill">Gemma2 ...</span>
+        <span class="pill" id="filterPill">Jina ...</span>
+        <span class="pill" id="llmPill">LLM ...</span>
+        <span class="pill">2D PCA • EmbeddingGemma 2</span>
+      </div>
+    </div>
+
+    <pre id="sqlPreview" class="sql-preview"></pre>
+  </section>
+
+  <div id="banner"></div>
+
+  <main class="workspace" id="workspace">
+    <!-- Left: Interactive 2D Vector Map -->
+    <section class="map-pane" id="mapPane">
+      <canvas id="mapCanvas"></canvas>
+
+      <div class="map-hud-top">
+        <div class="map-hud-group">
+          <button type="button" class="sm" id="resetZoomBtn">Reset View</button>
+          <button type="button" class="sm yellow-btn" id="randomDotBtn">Random Point</button>
+        </div>
+      </div>
+
+      <div class="map-legend">
+        <span class="legend-item"><span class="dot" style="background:var(--yellow);"></span>Anarchokapitalismus</span>
+        <span class="legend-item"><span class="dot" style="background:var(--gray);"></span>Anarchoagorismus</span>
+        <span class="legend-item"><span class="dot" style="background:var(--orange);"></span>Articles</span>
+        <span class="legend-item"><span class="dot" style="background:var(--white);box-shadow:0 0 6px var(--yellow);"></span>Query</span>
+        <span style="color:var(--gray-dim);">Scroll: zoom • Drag: pan • Click: neighbors</span>
+      </div>
+
+      <div id="mapTooltip" class="map-tooltip"></div>
+    </section>
+
+    <div class="split-handle" id="splitHandle" title="Drag to resize panels"></div>
+
+    <!-- Right: AI Answer + Nearest Neighbors -->
+    <section class="results-pane">
+      <div class="results-topbar">
+        <strong id="resultsHeading" style="font-size:0.9rem;color:var(--white);">Nearest Neighbors</strong>
+        <span class="pill" id="timingPill">Ready</span>
+      </div>
+
+      <div class="results-scroll" id="resultsScroll">
+        <div id="ragCard" class="rag-card">
+          <div class="rag-head">
+            <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+              <span class="pill gray" id="ragModelLabel">SEARCH</span>
+              <span class="pill" id="ragMsPill">Ready</span>
+              <span id="ragExtraBadges" style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.35rem;">
+              <span id="ragHeadActions"></span>
+              <button type="button" class="sm yellow-btn" id="stopRagBtn" style="display:none;">Stop</button>
+            </div>
+          </div>
+          <div id="ragQueryLine" class="rag-query-line"></div>
+          <div id="ragAnswerSection" class="rag-answer-section" style="display:none;">
+            <div class="rag-steps" id="ragSteps">
+              <span class="rag-step" id="stepEmbed">1. Embed</span>
+              <span class="rag-step" id="stepSearch">2. Search</span>
+              <span class="rag-step" id="stepFilter">3. Filter</span>
+              <span class="rag-step" id="stepRead">4. Reading</span>
+              <span class="rag-step" id="stepStream">5. Responding</span>
+            </div>
+            <div class="rag-progress-wrap" id="ragProgressWrap">
+              <div class="rag-progress-meta">
+                <span id="ragPhaseText">Reading Urza's excerpts...</span>
+                <span id="ragElapsed">0ms</span>
+              </div>
+              <div class="rag-progress-track">
+                <div class="rag-progress-fill" id="ragProgressFill"></div>
+              </div>
+            </div>
+            <div id="ragBody" class="rag-body"></div>
+          </div>
+        </div>
+
+        <div id="resultsList" class="muted">
+          Type a query above to embed &amp; search, click Ask AI for a concise answer, click Library to read books, or click any dot on the 2D map.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Full-Book Reader & Articles Directory Modal -->
+  <div id="readerModal" aria-modal="true" role="dialog">
+    <div class="reader-topbar">
+      <div class="reader-tabs">
+        <button type="button" class="sm active" id="tabAncap">Book: Anarchokapitalismus</button>
+        <button type="button" class="sm" id="tabAnag">Book: Anarchoagorismus</button>
+        <button type="button" class="sm" id="tabArticles">Articles (urza.cz ↗)</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.5rem;">
+        <div class="lang-toggle" title="Switch reading language">
+          <button type="button" id="readerLangCs" class="active">CS</button>
+          <button type="button" id="readerLangEn">EN</button>
+        </div>
+        <button type="button" class="sm yellow-btn" id="closeReaderBtn">Close (Esc)</button>
+      </div>
+    </div>
+
+    <div class="reader-body" id="readerBookLayout">
+      <aside class="reader-sidebar" id="readerToc"></aside>
+      <div class="reader-content" id="readerContent">
+        <div class="reader-article" id="readerArticle">
+          <div class="muted">Select a chapter on the left to start reading.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="reader-content" id="readerArticlesLayout" style="display:none;flex:1;">
+      <div class="articles-list-wrap">
+        <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:0.9rem;flex-wrap:wrap;">
+          <input id="artFilterInput" class="filter-inp" type="text" placeholder="Filter articles by title..." style="flex:1;min-width:200px;" />
+          <span class="pill yellow" id="artCountPill">...</span>
+          <span class="muted">Clicking any article redirects to stoky.urza.cz</span>
+        </div>
+        <div id="articlesList"></div>
+        <div style="display:flex;justify-content:center;gap:0.6rem;margin-top:1rem;">
+          <button type="button" class="sm" id="artPrevBtn">&larr; Prev</button>
+          <span class="muted" id="artPageLabel"></span>
+          <button type="button" class="sm" id="artNextBtn">Next &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      metric: "ip",
+      k: 8,
+      efSearch: 64,
+      categories: new Set(["ancap", "anag", "article"]),
+      lang: "cs",
+      ragChunks: 6,
+      maxTokens: 256,
+      llmFilter: true,
+      usePrefix: true,
+      excludeSameTitle: false,
+      showSql: false,
+
+      mapPoints: null,
+      transform: { x: 0, y: 0, scale: 1 },
+      queryPos: null,
+      queryChunkId: null,
+      hoveredResultId: null,
+      results: [],
+      lastPayload: null,
+      backends: {},
+      ragActive: false,
+      ragAbort: null,
+      mapAnimId: null,
+      mapAnimPhase: 0,
+
+      // Reader state
+      booksToc: null,
+      readerMode: "ancap", // "ancap" | "anag" | "articles"
+      currentSection: null,
+      highlightChunk: null,
+      artOffset: 0,
+      artLimit: 60,
+      artTotal: 0,
+    };
+
+    const CAT_NAMES = ["ancap", "anag", "article"];
+    const CAT_LABELS = { ancap: "Anarchokapitalismus", anag: "Anarchoagorismus", article: "Article" };
+    const CAT_COLORS = {
+      0: "#facc15", // ancap   -> Yellow
+      1: "#a1a1aa", // anag    -> Gray
+      2: "#f97316", // article -> Orange
+    };
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtTime(ms) {
+      if (ms < 1000) return `${Math.round(ms)}ms`;
+      return `${(ms / 1000).toFixed(1)}s`;
+    }
+
+    function showBanner(html) {
+      const el = document.getElementById("banner");
+      if (!html) { el.style.display = "none"; return; }
+      el.innerHTML = html;
+      el.style.display = "block";
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function catPill(cat) {
+      const cls = cat === "ancap" ? "yellow" : cat === "anag" ? "gray" : "orange";
+      return `<span class="pill ${cls}">${esc(CAT_LABELS[cat] || cat)}</span>`;
+    }
+
+    function truncateWords(text, limit = 64) {
+      const clean = String(text ?? "").trim();
+      if (!clean) return { truncated: false, short: "", full: "" };
+      const words = clean.split(/\s+/);
+      if (words.length <= limit) return { truncated: false, short: clean, full: clean };
+      return { truncated: true, short: words.slice(0, limit).join(" ") + " ...", full: clean };
+    }
+
+    window.toggleChunkText = function(el, chunkId, langKey) {
+      const item = state.results.find(r => r.id === chunkId);
+      if (!item) return;
+      const full = langKey === "en" ? (item.text_en || "") : (item.text_cs || "");
+      const info = truncateWords(full, 64);
+      if (!info.truncated) return;
+      const expanded = el.dataset.expanded === "1";
+      if (expanded) {
+        el.dataset.expanded = "0";
+        el.innerHTML = `${esc(info.short)}<span class="expand-hint">show more</span>`;
+      } else {
+        el.dataset.expanded = "1";
+        el.innerHTML = `${esc(info.full)}<span class="expand-hint">show less</span>`;
+      }
+    };
+
+    function scorePercent(metric, score) {
+      if (metric === "cosine" || metric === "ip") {
+        return Math.max(0, Math.min(100, Math.round(score * 100)));
+      }
+      return Math.max(0, Math.min(100, Math.round((1 - Math.min(score, 2) / 2) * 100)));
+    }
+
+    function updateBackendPills() {
+      const emb = state.backends.embeddinggemma_2;
+      const embPill = document.getElementById("embedPill");
+      if (emb && emb.online) {
+        embPill.className = "pill yellow";
+        embPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>Gemma2 Q4`;
+      } else {
+        embPill.className = "pill";
+        embPill.innerHTML = `<span class="dot" style="background:var(--gray-dim);"></span>Gemma2 off`;
+      }
+
+      const flt = state.backends.filter;
+      const fltPill = document.getElementById("filterPill");
+      if (fltPill) {
+        if (flt && flt.online) {
+          fltPill.className = "pill yellow";
+          fltPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>Jina Rerank Q8`;
+        } else {
+          fltPill.className = "pill";
+          fltPill.innerHTML = `<span class="dot" style="background:var(--gray-dim);"></span>Rerank off`;
+        }
+      }
+
+      const llm = state.backends.llm;
+      const llmPill = document.getElementById("llmPill");
+      const llmName = (llm && llm.name) ? llm.name.replace("-it", "") : "Gemma4";
+      if (llm && llm.online) {
+        llmPill.className = "pill yellow";
+        llmPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>${esc(llmName)}`;
+      } else {
+        llmPill.className = "pill";
+        llmPill.innerHTML = `<span class="dot" style="background:var(--gray-dim);"></span>LLM off`;
+      }
+
+      const advDot = document.getElementById("advDot");
+      if (advDot) {
+        const allUp = Boolean(emb?.online && flt?.online && llm?.online);
+        advDot.style.background = allUp ? "var(--yellow)" : "var(--gray-dim)";
+      }
+    }
+
+    async function loadStats() {
+      try {
+        const s = await api("/api/stats");
+        document.getElementById("countPill").textContent = `${s.total_chunks.toLocaleString()} vecs`;
+        state.backends = s.backends || {};
+        updateBackendPills();
+      } catch (e) {
+        showBanner(`Database error: ${esc(e.message)}`);
+      }
+    }
+
+    function formatRagHtml(rawText) {
+      const cleaned = rawText.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+      return esc(cleaned);
+    }
+
+    function sourceActionButton(item) {
+      if (item.category === "ancap" || item.category === "anag") {
+        const btnCls = item.category === "ancap" ? "yellow-btn" : "";
+        return `<button type="button" class="sm ${btnCls}" onclick="openChunkInReader('${esc(item.category)}', ${item.id})">Read in Book</button>`;
+      }
+      if (item.src && (item.src.startsWith("http://") || item.src.startsWith("https://"))) {
+        return `<a class="btn-link sm orange-btn" href="${esc(item.src)}" target="_blank" rel="noopener noreferrer">Read on urza.cz ↗</a>`;
+      }
+      return "";
+    }
+
+    function renderResults(payload, keepRag = false) {
+      state.lastPayload = payload;
+      state.results = payload.results || [];
+      state.queryPos = payload.query_pos || null;
+
+      const timing = payload.mode === "text"
+        ? `embed ${fmtTime(payload.embed_ms)} • pg ${fmtTime(payload.query_ms)}`
+        : `pg ${fmtTime(payload.query_ms)}`;
+      document.getElementById("timingPill").textContent = timing;
+      document.getElementById("timingPill").className = "pill yellow";
+
+      const sqlEl = document.getElementById("sqlPreview");
+      sqlEl.textContent = payload.sql || "";
+      sqlEl.classList.toggle("visible", state.showSql && !!payload.sql);
+
+      const ragCard = document.getElementById("ragCard");
+      const modePill = document.getElementById("ragModelLabel");
+      const msPill = document.getElementById("ragMsPill");
+      const extraBadges = document.getElementById("ragExtraBadges");
+      const headActions = document.getElementById("ragHeadActions");
+      const queryLine = document.getElementById("ragQueryLine");
+      const answerSec = document.getElementById("ragAnswerSection");
+
+      if (!keepRag) {
+        ragCard.classList.add("visible", "search-mode");
+        ragCard.classList.remove("loading");
+        answerSec.style.display = "none";
+        modePill.className = "pill gray";
+        modePill.textContent = "SEARCH";
+        msPill.textContent = timing;
+      }
+
+      if (payload.mode === "text") {
+        state.queryChunkId = null;
+        document.getElementById("resultsHeading").textContent = `Top ${state.results.length} Semantic Matches`;
+        extraBadges.innerHTML = "";
+        headActions.innerHTML = "";
+        queryLine.innerHTML = `“${esc(payload.query)}”`;
+      } else if (payload.query_chunk) {
+        const q = payload.query_chunk;
+        state.queryChunkId = q.id;
+        document.getElementById("resultsHeading").textContent = `Top ${state.results.length} Neighbors of ${q.chunk_id || "#" + q.id}`;
+        const title = state.lang === "en" ? q.title_en : q.title_cs;
+        const txt = state.lang === "en" ? q.text_en : q.text_cs;
+        extraBadges.innerHTML = `<span class="pill yellow">${esc(q.chunk_id || "#" + q.id)}</span>${catPill(q.category)}`;
+        headActions.innerHTML = sourceActionButton(q);
+        queryLine.innerHTML = `<div>${esc(title)}</div><div class="rag-chunk-preview">${esc(txt)}</div>`;
+      } else {
+        extraBadges.innerHTML = "";
+        headActions.innerHTML = "";
+        queryLine.innerHTML = "";
+        if (!keepRag) ragCard.classList.remove("visible");
+      }
+
+      const list = document.getElementById("resultsList");
+      if (!state.results.length) {
+        list.innerHTML = `<div class="muted">No vectors matched your active filters.</div>`;
+        drawMap();
+        return;
+      }
+
+      list.innerHTML = state.results.map(r => {
+        const pct = scorePercent(payload.metric, r.score);
+        const scoreTxt = payload.metric === "l2"
+          ? `L2 ${r.distance.toFixed(4)}`
+          : `${(r.score * 100).toFixed(1)}%`;
+        const showCs = state.lang === "both" || state.lang === "cs";
+        const showEn = state.lang === "both" || state.lang === "en";
+        const title = state.lang === "en" ? r.title_en : r.title_cs;
+        const sub = state.lang === "en" ? r.subtitle_en : r.subtitle_cs;
+        const csInfo = truncateWords(r.text_cs, 64);
+        const enInfo = truncateWords(r.text_en, 64);
+
+        const csHtml = showCs
+          ? `<div class="res-text${csInfo.truncated ? " expandable" : ""}" data-expanded="0"${csInfo.truncated ? ` title="Click to show full text" onclick="toggleChunkText(this, ${r.id}, 'cs')"` : ""}>${esc(csInfo.short)}${csInfo.truncated ? `<span class="expand-hint">show more</span>` : ""}</div>`
+          : "";
+        const enHtml = showEn
+          ? `<div class="${showCs ? "res-text-en" : "res-text"}${enInfo.truncated ? " expandable" : ""}" data-expanded="0"${enInfo.truncated ? ` title="Click to show full text" onclick="toggleChunkText(this, ${r.id}, 'en')"` : ""}>${esc(enInfo.short)}${enInfo.truncated ? `<span class="expand-hint">show more</span>` : ""}</div>`
+          : "";
+
+        return `
+          <article class="result-card" data-id="${r.id}"
+            onmouseenter="setHoverResult(${r.id})"
+            onmouseleave="setHoverResult(null)">
+            <div class="res-head">
+              <div class="res-badges">
+                <span class="pill yellow">#${r.rank}</span>
+                <span class="pill">${esc(r.chunk_id || "id " + r.id)}</span>
+                ${catPill(r.category)}
+              </div>
+              <div class="score-area">
+                <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
+                <span>${scoreTxt}</span>
+              </div>
+            </div>
+            <div class="res-title">${esc(title)}</div>
+            ${sub ? `<div class="res-subtitle">${esc(sub)}</div>` : ""}
+            ${csHtml}
+            ${enHtml}
+            <div class="res-footer">
+              <div class="res-actions">${sourceActionButton(r)}</div>
+              <button type="button" class="sm" onclick="searchFromChunk(${r.id})">Find Similar</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      drawMap();
+    }
+
+    window.setHoverResult = function(id) {
+      state.hoveredResultId = id;
+      drawMap();
+    };
+
+    function setRagStep(id, status, label) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = `rag-step ${status}`;
+      const prefix = status === "active"
+        ? `<span class="spin"></span>`
+        : status === "done" ? "✓ " : "";
+      el.innerHTML = `${prefix}${label}`;
+    }
+
+    function startMapPulse() {
+      state.ragActive = true;
+      if (state.mapAnimId) return;
+      const tick = () => {
+        if (!state.ragActive) { state.mapAnimId = null; drawMap(); return; }
+        state.mapAnimPhase = (state.mapAnimPhase + 0.022) % 1;
+        drawMap();
+        state.mapAnimId = requestAnimationFrame(tick);
+      };
+      state.mapAnimId = requestAnimationFrame(tick);
+    }
+
+    function stopMapPulse() {
+      state.ragActive = false;
+      if (state.mapAnimId) { cancelAnimationFrame(state.mapAnimId); state.mapAnimId = null; }
+      drawMap();
+    }
+
+    async function runTextSearch(withRag = false) {
+      const query = document.getElementById("queryInput").value.trim();
+      if (!query) return;
+
+      if (state.ragAbort) { state.ragAbort.abort(); state.ragAbort = null; }
+
+      const sBtn = document.getElementById("searchBtn");
+      const aiBtn = document.getElementById("askAiBtn");
+      const stopBtn = document.getElementById("stopRagBtn");
+      const ragCard = document.getElementById("ragCard");
+      const ragBody = document.getElementById("ragBody");
+      const ragMs = document.getElementById("ragMsPill");
+      const progWrap = document.getElementById("ragProgressWrap");
+      const progFill = document.getElementById("ragProgressFill");
+      const phaseTxt = document.getElementById("ragPhaseText");
+      const elapsedTxt = document.getElementById("ragElapsed");
+
+      sBtn.disabled = true;
+      aiBtn.disabled = true;
+      sBtn.textContent = "Embedding...";
+      showBanner("");
+
+      if (withRag) {
+        ragCard.classList.add("visible", "loading");
+        ragCard.classList.remove("search-mode");
+        document.getElementById("ragAnswerSection").style.display = "block";
+        const modePill = document.getElementById("ragModelLabel");
+        modePill.className = "pill yellow";
+        modePill.textContent = "RESPONSE";
+        document.getElementById("ragExtraBadges").innerHTML = "";
+        document.getElementById("ragHeadActions").innerHTML = "";
+        document.getElementById("ragQueryLine").innerHTML = `“${esc(query)}”`;
+        progWrap.classList.add("visible");
+        progFill.style.width = "10%";
+        phaseTxt.textContent = "Embedding query...";
+        elapsedTxt.textContent = "0ms";
+        ragMs.textContent = "Working...";
+        setRagStep("stepEmbed", "active", "1. Embed");
+        setRagStep("stepSearch", "", "2. Search");
+        setRagStep("stepFilter", "", "3. Filter");
+        setRagStep("stepRead", "", "4. Reading");
+        setRagStep("stepStream", "", "5. Responding");
+        ragBody.innerHTML = `
+          <div class="skeleton-lines">
+            <div class="skel-line" style="width:92%;"></div>
+            <div class="skel-line" style="width:84%;"></div>
+            <div class="skel-line" style="width:66%;"></div>
+          </div>
+        `;
+        startMapPulse();
+      }
+
+      let data = null;
+      try {
+        data = await api("/api/embed_search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query,
+            metric: state.metric,
+            k: state.k,
+            ef_search: state.efSearch,
+            categories: Array.from(state.categories),
+            use_prefix: state.usePrefix,
+          }),
+        });
+        renderResults(data, withRag);
+      } catch (e) {
+        showBanner(`<strong>Embedding error:</strong> ${esc(e.message)}`);
+        ragCard.classList.remove("loading");
+        progWrap.classList.remove("visible");
+        stopMapPulse();
+        sBtn.disabled = false;
+        aiBtn.disabled = false;
+        sBtn.textContent = "Search";
+        return;
+      } finally {
+        sBtn.textContent = "Search";
+      }
+
+      if (!withRag) { sBtn.disabled = false; aiBtn.disabled = false; return; }
+
+      setRagStep("stepEmbed", "done", `1. Embed (${fmtTime(data.embed_ms)})`);
+      setRagStep("stepSearch", "done", `2. Search (${fmtTime(data.query_ms)})`);
+      setRagStep("stepFilter", state.llmFilter ? "active" : "done", state.llmFilter ? "3. Rerank" : "3. Filter (off)");
+      setRagStep("stepRead", state.llmFilter ? "" : "active", "4. Reading");
+      setRagStep("stepStream", "", "5. Responding");
+
+      const ctxChars = data.results.slice(0, state.ragChunks).reduce((a, c) => a + (c.text_cs || "").length, 0);
+      const estReadMs = Math.max(4000, Math.min(35000, ((ctxChars / 3 + 200) / 62) * 1000));
+
+      const tStart = performance.now();
+      let filterDoneAt = state.llmFilter ? null : tStart;
+      let firstTokenAt = null;
+      let keptSummary = "";
+      let filterDoneCount = 0;
+      let filterCandCount = data.results.length;
+      let filterKeptSoFar = 0;
+      let readPct = null;
+      let readProcessed = 0;
+      let readTotal = 0;
+      let tokenCount = 0;
+
+      function applyFilterBadges(keptIds, filterScores) {
+        const keptSet = new Set((keptIds || []).map(x => String(x)));
+        const scores = filterScores || {};
+        document.querySelectorAll("#resultsList .result-card").forEach(card => {
+          const cid = String(card.dataset.id || "");
+          card.classList.remove("filter-kept", "filter-dropped");
+          card.querySelectorAll(".openjev-badge").forEach(b => b.remove());
+          const hasScore = Object.prototype.hasOwnProperty.call(scores, cid);
+          if (!hasScore && !keptSet.has(cid)) return;
+          const pct = hasScore ? ` ${Math.round(scores[cid] * 100)}%` : "";
+          const badge = document.createElement("span");
+          if (keptSet.has(cid)) {
+            card.classList.add("filter-kept");
+            badge.className = "pill yellow openjev-badge";
+            badge.textContent = `✓ Rerank${pct}`;
+          } else {
+            card.classList.add("filter-dropped");
+            badge.className = "pill dim openjev-badge";
+            badge.textContent = `✕ Filtered${pct}`;
+          }
+          const badges = card.querySelector(".res-badges");
+          if (badges) badges.appendChild(badge);
+        });
+      }
+
+      const timerId = setInterval(() => {
+        const elapsedMs = performance.now() - tStart;
+        elapsedTxt.textContent = fmtTime(elapsedMs);
+        if (!filterDoneAt) {
+          const pct = Math.min(42, 14 + (elapsedMs / 16500) * 28);
+          progFill.style.width = `${pct.toFixed(0)}%`;
+          phaseTxt.textContent = `Jina Reranker scoring all ${filterCandCount} chunks...`;
+          ragMs.textContent = `Rerank ${fmtTime(elapsedMs)}`;
+        } else if (!firstTokenAt) {
+          if (readPct !== null) {
+            const pct = Math.min(99, 45 + (readPct / 100) * 54);
+            progFill.style.width = `${pct.toFixed(0)}%`;
+            phaseTxt.textContent = `${keptSummary ? keptSummary + " — " : ""}reading ${readPct}% (${readProcessed}/${readTotal} tok)...`;
+            ragMs.textContent = `Reading ${readPct}% • ${fmtTime(elapsedMs)}`;
+          } else {
+            const readElapsed = performance.now() - filterDoneAt;
+            const pct = Math.min(92, 42 + (readElapsed / estReadMs) * 50);
+            progFill.style.width = `${pct.toFixed(0)}%`;
+            phaseTxt.textContent = keptSummary
+              ? `${keptSummary} — reading full excerpts...`
+              : `Reading ${Math.min(state.ragChunks, data.results.length)} excerpts by Urza...`;
+            ragMs.textContent = `Reading ${fmtTime(elapsedMs)}`;
+          }
+        } else {
+          const genSec = Math.max(0.1, (performance.now() - firstTokenAt) / 1000);
+          const tps = (tokenCount / genSec).toFixed(1);
+          ragMs.textContent = `${tps} t/s • ${fmtTime(elapsedMs)}`;
+        }
+      }, 100);
+
+      const controller = new AbortController();
+      state.ragAbort = controller;
+      stopBtn.style.display = "inline-block";
+      stopBtn.onclick = () => controller.abort();
+      aiBtn.textContent = "Responding...";
+
+      let acc = "";
+      try {
+        const res = await fetch("/api/rag_stream", {
+          method: "POST",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query,
+            chunks: data.results,
+            rag_chunks: state.ragChunks,
+            max_tokens: state.maxTokens,
+            llm_filter: state.llmFilter,
+            lang: state.lang,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+          throw new Error(err.error || `HTTP ${res.status}`);
+        }
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const msg = JSON.parse(line.slice(5).trim());
+            if (msg.error) {
+              throw new Error(msg.error);
+            }
+            if (msg.phase === "filtering") {
+              if (typeof msg.candidates === "number") filterCandCount = msg.candidates;
+              if (typeof msg.scored === "number") filterDoneCount = msg.scored;
+              if (typeof msg.kept_so_far === "number") filterKeptSoFar = msg.kept_so_far;
+              if (filterDoneCount > 0) {
+                setRagStep("stepFilter", "active", `3. OpenJev (${filterDoneCount}/${filterCandCount})`);
+              }
+            }
+            if (msg.phase === "filtered") {
+              filterDoneAt = performance.now();
+              if (state.llmFilter) {
+                keptSummary = `Reranker kept ${msg.kept}/${msg.candidates} relevant excerpts`;
+                setRagStep("stepFilter", "done", `3. Rerank (${msg.candidates}→${msg.kept} • ${fmtTime(msg.filter_ms || 0)})`);
+                applyFilterBadges(msg.kept_ids, msg.filter_scores);
+              } else {
+                keptSummary = `Using top ${msg.kept} excerpts`;
+              }
+              setRagStep("stepRead", "active", "4. Reading");
+              progFill.style.width = "45%";
+            }
+            if (msg.phase === "reading") {
+              readPct = typeof msg.pct === "number" ? msg.pct : readPct;
+              readProcessed = msg.processed || 0;
+              readTotal = msg.total || 0;
+              setRagStep("stepRead", "active", `4. Reading (${readPct}%)`);
+            }
+            if (msg.token) {
+              if (!firstTokenAt) {
+                firstTokenAt = performance.now();
+                const readMs = filterDoneAt ? (firstTokenAt - filterDoneAt) : (firstTokenAt - tStart);
+                setRagStep("stepRead", "done", `4. Reading (${fmtTime(readMs)})`);
+                setRagStep("stepStream", "active", "5. Responding");
+                progFill.style.width = "100%";
+                phaseTxt.textContent = "Streaming answer...";
+              }
+              tokenCount += 1;
+              acc += msg.token;
+              ragBody.innerHTML = formatRagHtml(acc) + `<span class="stream-cursor"></span>`;
+            }
+            if (msg.done === true) {
+              setRagStep("stepStream", "done", "5. Done");
+              ragMs.textContent = fmtTime(msg.llm_ms);
+              ragBody.innerHTML = formatRagHtml(acc);
+            }
+          }
+        }
+        if (acc.trim()) ragBody.innerHTML = formatRagHtml(acc);
+        else ragBody.textContent = "(Empty response)";
+      } catch (e) {
+        if (e.name === "AbortError") {
+          ragMs.textContent = "Stopped";
+          if (acc.trim()) ragBody.innerHTML = formatRagHtml(acc);
+          else ragBody.innerHTML = `<span class="muted">Stopped by user.</span>`;
+        } else {
+          ragBody.textContent = `Error: ${e.message}`;
+          ragMs.textContent = "Error";
+        }
+      } finally {
+        clearInterval(timerId);
+        state.ragAbort = null;
+        stopBtn.style.display = "none";
+        ragCard.classList.remove("loading");
+        progWrap.classList.remove("visible");
+        stopMapPulse();
+        sBtn.disabled = false;
+        aiBtn.disabled = false;
+        aiBtn.textContent = "Ask AI";
+      }
+    }
+
+    async function searchFromChunk(cid) {
+      showBanner("");
+      try {
+        const data = await api("/api/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "chunk",
+            chunk_id: cid,
+            metric: state.metric,
+            k: state.k,
+            ef_search: state.efSearch,
+            categories: Array.from(state.categories),
+            exclude_same_title: state.excludeSameTitle,
+          }),
+        });
+        renderResults(data);
+      } catch (e) {
+        showBanner(esc(e.message));
+      }
+    }
+    window.searchFromChunk = searchFromChunk;
+
+    // ---- Book Reader & Articles Library ----
+    async function ensureBooksToc() {
+      if (!state.booksToc) {
+        const data = await api("/api/books");
+        state.booksToc = data.books || [];
+      }
+    }
+
+    function openReaderModal(mode = "ancap") {
+      document.getElementById("readerModal").classList.add("open");
+      switchReaderTab(mode);
+    }
+
+    function closeReaderModal() {
+      document.getElementById("readerModal").classList.remove("open");
+    }
+
+    async function switchReaderTab(mode) {
+      state.readerMode = mode;
+      document.getElementById("tabAncap").classList.toggle("active", mode === "ancap");
+      document.getElementById("tabAnag").classList.toggle("active", mode === "anag");
+      document.getElementById("tabArticles").classList.toggle("active", mode === "articles");
+
+      const isBook = mode === "ancap" || mode === "anag";
+      document.getElementById("readerBookLayout").style.display = isBook ? "grid" : "none";
+      document.getElementById("readerArticlesLayout").style.display = isBook ? "none" : "block";
+
+      if (isBook) {
+        await ensureBooksToc();
+        renderBookToc(mode);
+        if (!state.currentSection || state.currentSection.book_slug !== mode) {
+          state.highlightChunk = null;
+          await loadBookSection(mode, 0);
+        }
+      } else {
+        await loadArticlesPage();
+      }
+    }
+
+    function renderBookToc(slug) {
+      const book = (state.booksToc || []).find(b => b.slug === slug);
+      const wrap = document.getElementById("readerToc");
+      if (!book) { wrap.innerHTML = `<div class="muted">Book not loaded.</div>`; return; }
+
+      const isEn = state.lang === "en";
+      const activeOrder = state.currentSection?.book_slug === slug ? state.currentSection.order : -1;
+
+      wrap.innerHTML = book.chapters.map(ch => {
+        const chTitle = isEn ? (ch.title_en || ch.title_cs) : ch.title_cs;
+        const firstOrder = ch.sections[0].order;
+        const hasSubs = ch.sections.length > 1 || (ch.sections[0].subtitle_cs || "").trim() !== "";
+        const chActive = !hasSubs && firstOrder === activeOrder;
+
+        const subsHtml = hasSubs ? `<div class="toc-sub-list">${ch.sections.map(s => {
+          const subLabel = isEn
+            ? (s.subtitle_en || s.subtitle_cs || "Introduction")
+            : (s.subtitle_cs || "Úvod kapitoly");
+          return `<div class="toc-sub ${s.order === activeOrder ? "active" : ""}" onclick="loadBookSection('${slug}', ${s.order})">${esc(subLabel)}</div>`;
+        }).join("")}</div>` : "";
+
+        return `
+          <div class="toc-chapter">
+            <div class="toc-ch-title ${chActive ? "active" : ""}" onclick="loadBookSection('${slug}', ${firstOrder})">${esc(chTitle)}</div>
+            ${subsHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadBookSection(slug, order, keepHighlight = false) {
+      try {
+        if (!keepHighlight) state.highlightChunk = null;
+        const sec = await api(`/api/books/${slug}/section/${order}`);
+        state.currentSection = sec;
+        renderCurrentSection();
+        renderBookToc(slug);
+      } catch (e) {
+        document.getElementById("readerArticle").innerHTML = `<div class="muted">Error: ${esc(e.message)}</div>`;
+      }
+    }
+    window.loadBookSection = loadBookSection;
+
+    function normalizeWithMap(str) {
+      let norm = "";
+      const map = [];
+      let inWs = true;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (/\s/.test(ch)) {
+          if (!inWs) {
+            norm += " ";
+            map.push(i);
+            inWs = true;
+          }
+        } else {
+          norm += ch;
+          map.push(i);
+          inWs = false;
+        }
+      }
+      if (norm.endsWith(" ")) {
+        norm = norm.slice(0, -1);
+        map.pop();
+      }
+      return { norm, map };
+    }
+
+    function findMatchSpan(sectionText, chunkText) {
+      const trimmed = (chunkText || "").trim();
+      if (!trimmed) return null;
+
+      // 1. Exact full-chunk match
+      const exactIdx = sectionText.indexOf(trimmed);
+      if (exactIdx !== -1) {
+        return [exactIdx, exactIdx + trimmed.length];
+      }
+
+      // 2. Whitespace-normalized full-chunk match (handles \n vs \n\n / spacing diffs)
+      const secNorm = normalizeWithMap(sectionText);
+      const chunkNorm = trimmed.replace(/\s+/g, " ");
+      let nIdx = secNorm.norm.indexOf(chunkNorm);
+      if (nIdx !== -1) {
+        const start = secNorm.map[nIdx];
+        const end = secNorm.map[nIdx + chunkNorm.length - 1] + 1;
+        return [start, end];
+      }
+
+      // 3. Fallback: match first 80 normalized chars
+      const head = chunkNorm.slice(0, 80);
+      nIdx = secNorm.norm.indexOf(head);
+      if (nIdx !== -1) {
+        const start = secNorm.map[nIdx];
+        const end = secNorm.map[Math.min(secNorm.map.length - 1, nIdx + head.length - 1)] + 1;
+        return [start, end];
+      }
+      return null;
+    }
+
+    function renderBookParagraphs(text, chunkText) {
+      const span = findMatchSpan(text, chunkText);
+      const paras = [];
+      const re = /[^\n]+/g;
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        const raw = m[0];
+        if (!raw.trim()) continue;
+        paras.push({ start: m.index, end: m.index + raw.length, text: raw });
+      }
+      if (!paras.length) return `<p class="reader-para">${esc(text)}</p>`;
+
+      let firstHlAssigned = false;
+      return paras.map(p => {
+        const isHl = span !== null && p.end > span[0] && p.start < span[1];
+        if (isHl) {
+          const idAttr = !firstHlAssigned ? ` id="hlMark"` : "";
+          firstHlAssigned = true;
+          return `<p class="reader-para highlighted"${idAttr}>${esc(p.text)}</p>`;
+        }
+        return `<p class="reader-para">${esc(p.text)}</p>`;
+      }).join("");
+    }
+
+    function renderCurrentSection() {
+      const sec = state.currentSection;
+      if (!sec) return;
+      const isEn = state.lang === "en";
+      const bookTitle = isEn ? sec.book_title_en : sec.book_title_cs;
+      const chTitle = isEn ? (sec.title_en || sec.title_cs) : sec.title_cs;
+      const subTitle = isEn ? (sec.subtitle_en || sec.subtitle_cs) : sec.subtitle_cs;
+      const text = isEn ? (sec.text_en || sec.text_cs) : sec.text_cs;
+      const chunkText = state.highlightChunk
+        ? (isEn ? (state.highlightChunk.text_en || state.highlightChunk.text_cs) : state.highlightChunk.text_cs)
+        : "";
+
+      const renderedText = renderBookParagraphs(text, chunkText);
+
+      const prevBtn = sec.order > 0
+        ? `<button type="button" class="sm" onclick="loadBookSection('${sec.book_slug}', ${sec.order - 1})">&larr; Previous Section</button>`
+        : `<span></span>`;
+      const nextBtn = sec.order + 1 < sec.total_sections
+        ? `<button type="button" class="sm primary" onclick="loadBookSection('${sec.book_slug}', ${sec.order + 1})">Next Section &rarr;</button>`
+        : `<span></span>`;
+
+      document.getElementById("readerArticle").innerHTML = `
+        <div class="reader-book-label">${esc(bookTitle)} • Section ${sec.order + 1} / ${sec.total_sections}</div>
+        <h1 class="reader-h1">${esc(chTitle)}</h1>
+        ${subTitle ? `<h2 class="reader-h2">${esc(subTitle)}</h2>` : ""}
+        <div class="reader-prose">${renderedText}</div>
+        <div class="reader-nav">${prevBtn}${nextBtn}</div>
+      `;
+
+      const hl = document.getElementById("hlMark");
+      if (hl) hl.scrollIntoView({ behavior: "smooth", block: "center" });
+      else document.getElementById("readerContent").scrollTop = 0;
+    }
+
+    window.openChunkInReader = async function(slug, chunkId) {
+      let item = state.results.find(r => r.id === chunkId);
+      if (!item && state.lastPayload?.query_chunk?.id === chunkId) {
+        item = state.lastPayload.query_chunk;
+      }
+      if (!item) return;
+
+      document.getElementById("readerModal").classList.add("open");
+      state.readerMode = slug;
+      document.getElementById("tabAncap").classList.toggle("active", slug === "ancap");
+      document.getElementById("tabAnag").classList.toggle("active", slug === "anag");
+      document.getElementById("tabArticles").classList.remove("active");
+      document.getElementById("readerBookLayout").style.display = "grid";
+      document.getElementById("readerArticlesLayout").style.display = "none";
+
+      await ensureBooksToc();
+      state.highlightChunk = {
+        text_cs: item.text_cs || "",
+        text_en: item.text_en || "",
+      };
+      const qs = new URLSearchParams({ title: item.title_cs || "", subtitle: item.subtitle_cs || "" });
+      const sec = await api(`/api/books/${slug}/find?${qs}`);
+      state.currentSection = sec;
+      renderCurrentSection();
+      renderBookToc(slug);
+    };
+
+    async function loadArticlesPage() {
+      const q = document.getElementById("artFilterInput").value.trim();
+      const qs = new URLSearchParams({ offset: String(state.artOffset), limit: String(state.artLimit) });
+      if (q) qs.set("q", q);
+      const data = await api(`/api/articles?${qs}`);
+      state.artTotal = data.total;
+      document.getElementById("artCountPill").textContent = `${data.total.toLocaleString()} articles`;
+      const isEn = state.lang === "en";
+      document.getElementById("articlesList").innerHTML = data.items.map(a => {
+        const title = isEn ? (a.title_en || a.title_cs) : a.title_cs;
+        const dateStr = (a.date || "").slice(0, 10);
+        return `
+          <a class="art-row" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">
+            <span style="font-weight:600;font-size:0.88rem;">${esc(title)} <span style="color:var(--orange);">↗</span></span>
+            <span class="art-date">${esc(dateStr)}</span>
+          </a>
+        `;
+      }).join("") || `<div class="muted">No matching articles.</div>`;
+      const end = Math.min(data.offset + data.items.length, data.total);
+      document.getElementById("artPageLabel").textContent = data.total ? `${data.offset + 1}–${end} of ${data.total}` : "0";
+    }
+
+    // ---- 2D Canvas Vector Map ----
+    const canvas = document.getElementById("mapCanvas");
+    const ctx = canvas.getContext("2d");
+    let dragging = false, dragMoved = false, lastX = 0, lastY = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawMap();
+    }
+
+    function worldToScreen(wx, wy) {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width, h = rect.height;
+      const pad = 44;
+      const base = Math.min(w - pad * 2, h - pad * 2) * 0.47;
+      const s = base * state.transform.scale;
+      return [w / 2 + wx * s + state.transform.x, h / 2 - wy * s + state.transform.y];
+    }
+
+    async function loadMap() {
+      if (!state.mapPoints) {
+        const data = await api("/api/map");
+        state.mapPoints = data.points;
+      }
+      resizeCanvas();
+    }
+
+    function drawStar(cx, cy, outerR, innerR) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (Math.PI / 5) * i - Math.PI / 2;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    }
+
+    function drawMap() {
+      const pts = state.mapPoints;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width, h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const isLight = document.documentElement.dataset.theme === "light";
+      const [ox, oy] = worldToScreen(0, 0);
+      ctx.strokeStyle = isLight ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.06)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, oy); ctx.lineTo(w, oy);
+      ctx.moveTo(ox, 0); ctx.lineTo(ox, h);
+      ctx.stroke();
+
+      if (!pts) return;
+
+      const accentYellow = "#facc15";
+      const oppColor = isLight ? "#09090b" : "#fafafa";
+      const pointRing = isLight ? "rgba(9, 9, 11, 0.65)" : "rgba(250, 250, 250, 0.45)";
+
+      const byId = new Map();
+      const nbMap = new Map(state.results.map(r => [r.id, r]));
+      const hasFocus = state.queryPos !== null;
+      const baseR = Math.max(2.3, Math.min(5.8, 2.7 * Math.sqrt(state.transform.scale)));
+
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!state.categories.has(CAT_NAMES[p[3]])) continue;
+        const [sx, sy] = worldToScreen(p[1], p[2]);
+        if (sx < -12 || sx > w + 12 || sy < -12 || sy > h + 12) continue;
+        byId.set(p[0], [sx, sy, p]);
+
+        const isNb = nbMap.has(p[0]);
+        const isSel = p[0] === state.queryChunkId;
+        const r = isNb ? baseR + 2.2 : baseR;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = CAT_COLORS[p[3]];
+        ctx.globalAlpha = hasFocus && !isNb && !isSel ? (isLight ? 0.62 : 0.52) : 1.0;
+        ctx.fill();
+        ctx.lineWidth = isNb ? 1.25 : 0.85;
+        ctx.strokeStyle = pointRing;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      if (state.queryPos) {
+        const [qx, qy] = worldToScreen(state.queryPos[0], state.queryPos[1]);
+
+        if (state.ragActive) {
+          for (const ph of [state.mapAnimPhase, (state.mapAnimPhase + 0.5) % 1]) {
+            ctx.beginPath();
+            ctx.arc(qx, qy, 12 + ph * 68, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(250, 204, 21, ${(1 - ph) * 0.6})`;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        }
+
+        for (let idx = 0; idx < state.results.length; idx++) {
+          const r = state.results[idx];
+          if (!byId.has(r.id)) continue;
+          const [nx, ny] = byId.get(r.id);
+          const isHov = state.hoveredResultId === r.id;
+
+          ctx.beginPath();
+          ctx.moveTo(qx, qy);
+          ctx.lineTo(nx, ny);
+          ctx.strokeStyle = isHov ? accentYellow : (isLight ? "rgba(9, 9, 11, 0.28)" : "rgba(250, 204, 21, 0.36)");
+          ctx.lineWidth = isHov ? 2.6 : 1.25;
+          ctx.stroke();
+
+          if (state.ragActive && idx < state.ragChunks) {
+            const t = (state.mapAnimPhase + idx * 0.17) % 1;
+            ctx.beginPath();
+            ctx.arc(nx + (qx - nx) * t, ny + (qy - ny) * t, 3.2, 0, Math.PI * 2);
+            ctx.fillStyle = accentYellow;
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.arc(nx, ny, isHov ? baseR + 5.5 : baseR + 3, 0, Math.PI * 2);
+          ctx.strokeStyle = isHov ? oppColor : accentYellow;
+          ctx.lineWidth = isHov ? 2.4 : 1.6;
+          ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.shadowColor = accentYellow;
+        ctx.shadowBlur = isLight ? 10 : 16;
+        if (state.queryChunkId === null) {
+          drawStar(qx, qy, 11, 5);
+          ctx.fillStyle = accentYellow;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = oppColor;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(qx, qy, baseR + 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = oppColor;
+          ctx.fill();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = accentYellow;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function findNearestDot(mx, my) {
+      const pts = state.mapPoints;
+      if (!pts) return null;
+      let best = null, bestD2 = 144;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!state.categories.has(CAT_NAMES[p[3]])) continue;
+        const [sx, sy] = worldToScreen(p[1], p[2]);
+        const d2 = (sx - mx) ** 2 + (sy - my) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; best = p; }
+      }
+      return best;
+    }
+
+    canvas.addEventListener("mousedown", e => { dragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    canvas.addEventListener("mousemove", e => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      if (dragging) {
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if (Math.abs(dx) + Math.abs(dy) > 2) dragMoved = true;
+        state.transform.x += dx; state.transform.y += dy;
+        lastX = e.clientX; lastY = e.clientY;
+        drawMap();
+        return;
+      }
+      const hit = findNearestDot(mx, my);
+      const tip = document.getElementById("mapTooltip");
+      if (hit) {
+        const title = state.lang === "en" ? hit[5] : hit[4];
+        const cat = CAT_NAMES[hit[3]];
+        const catCol = CAT_COLORS[hit[3]];
+        tip.innerHTML = `<span style="color:var(--yellow);font-family:var(--mono);font-weight:700;">${esc(hit[6] || "#" + hit[0])}</span> <span style="color:${catCol};">${esc(CAT_LABELS[cat])}</span><div style="margin-top:2px;color:var(--white);">${esc(title)}</div>`;
+        tip.style.left = `${Math.min(mx + 14, rect.width - 260)}px`;
+        tip.style.top = `${Math.max(10, my - 12)}px`;
+        tip.style.display = "block";
+      } else {
+        tip.style.display = "none";
+      }
+    });
+    canvas.addEventListener("mouseleave", () => { document.getElementById("mapTooltip").style.display = "none"; });
+    canvas.addEventListener("click", e => {
+      if (dragMoved) return;
+      const rect = canvas.getBoundingClientRect();
+      const hit = findNearestDot(e.clientX - rect.left, e.clientY - rect.top);
+      if (hit) searchFromChunk(hit[0]);
+    });
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+      state.transform.scale = Math.max(0.5, Math.min(25, state.transform.scale * factor));
+      drawMap();
+    }, { passive: false });
+
+    function rerunCurrentQuery() {
+      if (state.lastPayload?.mode === "text" && document.getElementById("queryInput").value.trim()) {
+        runTextSearch(false);
+      } else if (state.queryChunkId !== null) {
+        searchFromChunk(state.queryChunkId);
+      } else {
+        drawMap();
+      }
+    }
+
+    function setLang(lang) {
+      state.lang = lang;
+      document.getElementById("langSel").value = lang;
+      document.getElementById("langBtnCs").classList.toggle("active", lang === "cs");
+      document.getElementById("langBtnEn").classList.toggle("active", lang === "en");
+      document.getElementById("readerLangCs").classList.toggle("active", lang !== "en");
+      document.getElementById("readerLangEn").classList.toggle("active", lang === "en");
+      if (state.lastPayload) renderResults(state.lastPayload, true);
+      if (document.getElementById("readerModal").classList.contains("open")) {
+        if (state.readerMode === "articles") loadArticlesPage();
+        else { renderCurrentSection(); renderBookToc(state.readerMode); }
+      }
+    }
+
+    document.getElementById("searchForm").addEventListener("submit", e => { e.preventDefault(); runTextSearch(false); });
+    document.getElementById("askAiBtn").addEventListener("click", () => runTextSearch(true));
+    document.getElementById("openReaderBtn").addEventListener("click", () => openReaderModal("ancap"));
+    document.getElementById("closeReaderBtn").addEventListener("click", closeReaderModal);
+    document.getElementById("tabAncap").addEventListener("click", () => switchReaderTab("ancap"));
+    document.getElementById("tabAnag").addEventListener("click", () => switchReaderTab("anag"));
+    document.getElementById("tabArticles").addEventListener("click", () => switchReaderTab("articles"));
+    document.getElementById("readerLangCs").addEventListener("click", () => setLang("cs"));
+    document.getElementById("readerLangEn").addEventListener("click", () => setLang("en"));
+    window.addEventListener("keydown", e => { if (e.key === "Escape") closeReaderModal(); });
+
+    let artDebounce = null;
+    document.getElementById("artFilterInput").addEventListener("input", () => {
+      clearTimeout(artDebounce);
+      artDebounce = setTimeout(() => { state.artOffset = 0; loadArticlesPage(); }, 200);
+    });
+    document.getElementById("artPrevBtn").addEventListener("click", () => {
+      state.artOffset = Math.max(0, state.artOffset - state.artLimit);
+      loadArticlesPage();
+    });
+    document.getElementById("artNextBtn").addEventListener("click", () => {
+      if (state.artOffset + state.artLimit < state.artTotal) {
+        state.artOffset += state.artLimit;
+        loadArticlesPage();
+      }
+    });
+
+    document.getElementById("advBtn").addEventListener("click", () => {
+      const d = document.getElementById("advDrawer");
+      const open = d.classList.toggle("open");
+      document.getElementById("advBtn").classList.toggle("active-toggle", open);
+      setTimeout(resizeCanvas, 20);
+    });
+
+    function applyTheme(theme) {
+      const t = theme === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = t;
+      const btn = document.getElementById("themeToggleBtn");
+      if (btn) btn.textContent = t === "light" ? "☾" : "☀";
+      try { localStorage.setItem("urza_theme", t); } catch (_) {}
+      drawMap();
+    }
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const cur = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+      applyTheme(cur === "light" ? "dark" : "light");
+    });
+    try { applyTheme(localStorage.getItem("urza_theme") || "dark"); } catch (_) { applyTheme("dark"); }
+
+    document.getElementById("langBtnCs").addEventListener("click", () => setLang("cs"));
+    document.getElementById("langBtnEn").addEventListener("click", () => setLang("en"));
+    document.getElementById("langSel").addEventListener("change", e => setLang(e.target.value));
+    function setK(val) {
+      const next = Math.max(1, Math.min(50, parseInt(val, 10) || 8));
+      state.k = next;
+      document.getElementById("kInput").value = next;
+      rerunCurrentQuery();
+    }
+    document.getElementById("kInput").addEventListener("change", e => setK(e.target.value));
+    document.getElementById("kDecBtn").addEventListener("click", () => setK(state.k - 1));
+    document.getElementById("kIncBtn").addEventListener("click", () => setK(state.k + 1));
+    document.getElementById("metricSel").addEventListener("change", e => { state.metric = e.target.value; rerunCurrentQuery(); });
+    document.getElementById("efInput").addEventListener("input", e => {
+      const v = Math.max(10, Math.min(200, parseInt(e.target.value, 10) || 64));
+      state.efSearch = v;
+      document.getElementById("efVal").textContent = v;
+    });
+    document.getElementById("efInput").addEventListener("change", () => rerunCurrentQuery());
+    document.getElementById("ragChunksInput").addEventListener("input", e => {
+      const v = Math.max(1, Math.min(8, parseInt(e.target.value, 10) || 6));
+      state.ragChunks = v;
+      document.getElementById("ragChunksVal").textContent = v;
+    });
+    document.getElementById("maxTokInput").addEventListener("input", e => {
+      const v = Math.max(64, Math.min(1024, parseInt(e.target.value, 10) || 256));
+      state.maxTokens = v;
+      document.getElementById("maxTokVal").textContent = v;
+    });
+    document.getElementById("llmFilterChk").addEventListener("change", e => { state.llmFilter = e.target.checked; });
+    document.getElementById("usePrefixChk").addEventListener("change", e => { state.usePrefix = e.target.checked; if (state.lastPayload?.mode === "text") rerunCurrentQuery(); });
+    document.getElementById("exclTitleChk").addEventListener("change", e => { state.excludeSameTitle = e.target.checked; if (state.queryChunkId !== null) rerunCurrentQuery(); });
+    document.getElementById("showSqlChk").addEventListener("change", e => { state.showSql = e.target.checked; document.getElementById("sqlPreview").classList.toggle("visible", state.showSql && !!state.lastPayload?.sql); });
+
+    document.querySelectorAll(".chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const c = chip.dataset.cat;
+        if (state.categories.has(c)) {
+          if (state.categories.size === 1) return;
+          state.categories.delete(c);
+          chip.classList.remove("active");
+        } else {
+          state.categories.add(c);
+          chip.classList.add("active");
+        }
+        rerunCurrentQuery();
+      });
+    });
+
+    document.getElementById("resetZoomBtn").addEventListener("click", () => { state.transform = { x: 0, y: 0, scale: 1 }; drawMap(); });
+    document.getElementById("randomDotBtn").addEventListener("click", async () => {
+      try { const c = await api("/api/random"); searchFromChunk(c.id); } catch (e) { showBanner(esc(e.message)); }
+    });
+    window.addEventListener("resize", resizeCanvas);
+
+    // Draggable desktop split pane + ResizeObserver for rock-solid resizing
+    (() => {
+      const ws = document.getElementById("workspace");
+      const handle = document.getElementById("splitHandle");
+      const mapPane = document.getElementById("mapPane");
+      if (typeof ResizeObserver !== "undefined" && mapPane) {
+        new ResizeObserver(() => resizeCanvas()).observe(mapPane);
+      }
+      if (!ws || !handle) return;
+      let resizing = false;
+      const startDrag = e => {
+        resizing = true;
+        handle.classList.add("dragging");
+        document.body.style.cursor = "col-resize";
+        e.preventDefault();
+      };
+      const onMove = e => {
+        if (!resizing) return;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const rect = ws.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const pct = Math.max(25, Math.min(75, ((clientX - rect.left) / rect.width) * 100));
+        ws.style.setProperty("--map-col", `${pct.toFixed(2)}fr`);
+        ws.style.setProperty("--res-col", `${(100 - pct).toFixed(2)}fr`);
+        resizeCanvas();
+      };
+      const endDrag = () => {
+        if (!resizing) return;
+        resizing = false;
+        handle.classList.remove("dragging");
+        document.body.style.cursor = "";
+      };
+      handle.addEventListener("mousedown", startDrag);
+      handle.addEventListener("touchstart", startDrag, { passive: false });
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("touchmove", onMove, { passive: true });
+      window.addEventListener("mouseup", endDrag);
+      window.addEventListener("touchend", endDrag);
+    })();
+
+    (async () => {
+      await loadStats();
+      await loadMap();
+      searchFromChunk(0);
+    })();
+  </script>
+</body>
+</html>

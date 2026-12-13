@@ -1,0 +1,10 @@
+models/
+logs/
+__pycache__/
+*.py[cod]
+maintenance_status.txt
+.env
+.DS_Store
+*.sh
+*.service
+maintenance_server.py
