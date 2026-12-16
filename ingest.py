@@ -117,7 +117,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Ingest Czech real_chunks into lean PostgreSQL + binary payload store")
     parser.add_argument("--db", default="vectordb")
     parser.add_argument("--dsn", default=None)
-    parser.add_argument("--real-dir", default="real_chunks")
+    parser.add_argument("--real-dir", default="real_chunks", help="Input directory containing *.json and *_cs_embeddings.npz")
+    parser.add_argument("--out-dir", default="real_chunks", help="Output directory for payloads.bin, payloads_idx.npy, map_points.bin, map_titles.json")
     parser.add_argument("--ancap", default="texts/ancap_full.json")
     parser.add_argument("--anag", default="texts/anag_full.json")
     parser.add_argument("--arts", default="texts/arts_full.json")
@@ -125,6 +126,8 @@ def main() -> None:
 
     t0 = time.perf_counter()
     real_dir = Path(args.real_dir)
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     all_records: list[dict] = []
     cs_list: list[np.ndarray] = []
@@ -147,10 +150,10 @@ def main() -> None:
     # 1. Write binary payload store + offset index + binary map points + deduplicated map titles
     print("Writing binary payload store (payloads.bin + payloads_idx.npy + map_points.bin + map_titles.json)...", flush=True)
     t_bin = time.perf_counter()
-    payload_path = real_dir / "payloads.bin"
-    idx_path = real_dir / "payloads_idx.npy"
-    map_bin_path = real_dir / "map_points.bin"
-    map_titles_path = real_dir / "map_titles.json"
+    payload_path = out_dir / "payloads.bin"
+    idx_path = out_dir / "payloads_idx.npy"
+    map_bin_path = out_dir / "map_points.bin"
+    map_titles_path = out_dir / "map_titles.json"
 
     offsets = np.empty((n, 2), dtype=np.uint64)
     titles_map: dict[tuple[str, str], int] = {}

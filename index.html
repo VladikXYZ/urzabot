@@ -28,10 +28,10 @@
       --yellow-ink: #000000;
       --orange: #f97316;
       --orange-dim: rgba(249, 115, 22, 0.16);
-      --yt: #ff0033;
-      --yt-dim: rgba(255, 0, 51, 0.15);
-      --cyan: #22d3ee;
-      --cyan-dim: rgba(34, 211, 238, 0.14);
+      --yt: #f43f5e;
+      --yt-dim: rgba(244, 63, 94, 0.15);
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
       --map-bg: #000000;
       --hud-bg: rgba(0, 0, 0, 0.88);
       --rag-bg: linear-gradient(135deg, rgba(34, 211, 238, 0.09), #0b0b0e);
@@ -64,10 +64,10 @@
       --yellow-ink: #09090b;
       --orange: #ea580c;
       --orange-dim: rgba(234, 88, 12, 0.13);
-      --yt: #dc2626;
-      --yt-dim: rgba(220, 38, 38, 0.12);
-      --cyan: #0891b2;
-      --cyan-dim: rgba(8, 145, 178, 0.14);
+      --yt: #e11d48;
+      --yt-dim: rgba(225, 29, 72, 0.12);
+      --cyan: #0284c7;
+      --cyan-dim: rgba(2, 132, 199, 0.14);
       --map-bg: #fafafa;
       --hud-bg: rgba(255, 255, 255, 0.92);
       --rag-bg: linear-gradient(135deg, rgba(8, 145, 178, 0.12), #ffffff);
@@ -514,14 +514,55 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: minmax(260px, var(--map-col, 55fr)) 6px minmax(300px, var(--res-col, 45fr));
+      grid-template-columns: minmax(320px, var(--map-col, 55fr)) 6px minmax(300px, var(--res-col, 45fr));
     }
     .workspace.swapped {
-      grid-template-columns: minmax(300px, var(--res-col, 45fr)) 6px minmax(260px, var(--map-col, 55fr));
+      grid-template-columns: minmax(300px, var(--res-col, 45fr)) 6px minmax(320px, var(--map-col, 55fr));
     }
     .workspace.swapped .results-pane { order: 1; }
     .workspace.swapped .split-handle { order: 2; }
-    .workspace.swapped .map-pane { order: 3; }
+    .workspace.swapped .left-col { order: 3; }
+
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg);
+    }
+    .left-topbar {
+      padding: 0.45rem 0.75rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .chat-pane {
+      flex: 1 1 46%;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      padding: 0.6rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .chat-pane .rag-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 0;
+    }
+    .left-col.stack-flipped .chat-pane { order: 3; border-bottom: none; border-top: 1px solid var(--border); }
+    .left-col.stack-flipped .map-pane { order: 2; }
+    .left-col.view-map .chat-pane { display: none; }
+    .left-col.view-map .map-pane { flex: 1 1 100%; }
+    .left-col.view-chat .map-pane { display: none; }
+    .left-col.view-chat .chat-pane { flex: 1 1 100%; border-bottom: none; border-top: none; }
 
     .split-handle {
       background: var(--border);
@@ -560,7 +601,9 @@
 
     .map-pane {
       position: relative;
+      flex: 1 1 54%;
       min-width: 0;
+      min-height: 200px;
       background: var(--map-bg);
       overflow: hidden;
     }
@@ -608,6 +651,30 @@
     .map-pane .map-legend { font-size: 1.11rem; }
     .map-pane .map-tooltip { font-size: 1.17rem; max-width: 420px; }
     .map-pane button.sm { font-size: 1.11rem; padding: 0.34rem 0.72rem; }
+    .map-style-switch {
+      display: inline-flex;
+      background: var(--hud-bg);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .map-style-switch button {
+      border: none;
+      background: transparent;
+      color: var(--gray);
+      padding: 0.24rem 0.56rem;
+      font-size: 0.86rem;
+      font-weight: 600;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .map-style-switch button.active {
+      background: var(--yellow-dim);
+      color: var(--yellow);
+      box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.38);
+    }
 
     .results-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg); }
     .results-topbar {
@@ -1283,38 +1350,70 @@
   <div id="banner"></div>
 
   <main class="workspace" id="workspace">
-    <!-- Left: Interactive 2D Vector Map -->
-    <section class="map-pane" id="mapPane">
-      <canvas id="mapCanvas"></canvas>
-
-      <div class="map-hud-top">
-        <div class="map-hud-group" style="flex-wrap:wrap;">
-          <span class="chip active ancap" data-cat="ancap">Anarchokapitalismus</span>
-          <span class="chip active anag" data-cat="anag">Anarchoagorismus</span>
-          <span class="chip active article" data-cat="article">Articles</span>
-          <span class="chip active yt" data-cat="yt">Transcripts</span>
+    <!-- Left Column: Switch + Chat (top) + 2D Vector Map (bottom) -->
+    <section class="left-col" id="leftCol">
+      <div class="left-topbar">
+        <div class="mode-switch" id="leftViewSwitch" role="tablist" aria-label="Left panel view">
+          <button type="button" class="active" data-view="both">Split</button>
+          <button type="button" data-view="map">2D Vis</button>
+          <button type="button" data-view="chat">Chat</button>
         </div>
-        <div class="map-hud-group">
-          <button type="button" class="sm" id="resetZoomBtn">Reset View</button>
-          <button type="button" class="sm yellow-btn" id="randomDotBtn">Random Point</button>
+        <button type="button" class="sm" id="swapLeftStackBtn" title="Flip Chat and 2D Vis order">⇅</button>
+      </div>
+
+      <div class="chat-pane" id="chatPane">
+        <div id="chatCard" class="rag-card visible">
+          <div class="rag-scroll-area" id="ragScrollArea">
+            <div id="chatHistoryBox" class="chat-thread"></div>
+            <div id="ragBotRow" class="chat-bot-row" style="display:flex;">
+              <img id="ragBotAvatar" class="chat-avatar" src="/assets/robourza_yapping.gif" alt="RoboUrza" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+              <span id="ragBotAvatarFallback" class="chat-avatar-fallback" style="display:none;">🤖</span>
+              <div id="ragBody" class="rag-body chat-msg bot" style="max-width:100%;"><span class="muted">Ask a question below to start an 8-turn chat with Urza (chunks are deduplicated across the active window).</span></div>
+            </div>
+          </div>
+          <div id="ragAnswerSection" class="rag-answer-section" style="display:block;">
+            <div id="chatFollowupRow" style="display:flex;gap:0.45rem;align-items:center;">
+              <input id="chatFollowupInput" type="text" placeholder="Ask Urza a question..." style="flex:1;min-width:120px;background:var(--bg-elev);color:var(--fg);border:1px solid var(--border);" />
+              <button type="button" class="cyan-btn" id="chatSendBtn">Send</button>
+              <button type="button" class="sm" id="chatResetBtn" title="Clear chat history">New Chat</button>
+              <span class="pill" id="chatCountPill" title="Sliding window: max 8 user queries (16 messages)">0/8</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="map-legend">
-        <span class="legend-item"><span class="dot" style="background:var(--yellow);"></span>Anarchokapitalismus</span>
-        <span class="legend-item"><span class="dot" style="background:var(--gray);"></span>Anarchoagorismus</span>
-        <span class="legend-item"><span class="dot" style="background:var(--orange);"></span>Articles</span>
-        <span class="legend-item"><span class="dot" style="background:var(--yt);"></span>Transcripts</span>
-        <span class="legend-item"><span class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan);"></span>Query</span>
-        <span style="color:var(--gray-dim);">Scroll: zoom • Drag: pan • Click: neighbors</span>
-      </div>
+      <section class="map-pane" id="mapPane">
+        <canvas id="mapCanvas"></canvas>
 
-      <div id="mapTooltip" class="map-tooltip"></div>
+        <div class="map-hud-top">
+          <div class="map-hud-group" style="flex-wrap:wrap;">
+            <span class="chip active ancap" data-cat="ancap">Anarchokapitalismus</span>
+            <span class="chip active anag" data-cat="anag">Anarchoagorismus</span>
+            <span class="chip active article" data-cat="article">Articles</span>
+            <span class="chip active yt" data-cat="yt">Transcripts</span>
+          </div>
+          <div class="map-hud-group">
+            <button type="button" class="sm" id="resetZoomBtn">Reset View</button>
+            <button type="button" class="sm yellow-btn" id="randomDotBtn">Random Point</button>
+          </div>
+        </div>
+
+        <div class="map-legend">
+          <span class="legend-item"><span class="dot" style="background:var(--yellow);"></span>Anarchokapitalismus</span>
+          <span class="legend-item"><span class="dot" style="background:var(--gray);"></span>Anarchoagorismus</span>
+          <span class="legend-item"><span class="dot" style="background:var(--orange);"></span>Articles</span>
+          <span class="legend-item"><span class="dot" style="background:var(--yt);"></span>Transcripts</span>
+          <span class="legend-item"><span class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan);"></span>Query</span>
+          <span style="color:var(--gray-dim);">Scroll: zoom • Drag: pan • Click: neighbors</span>
+        </div>
+
+        <div id="mapTooltip" class="map-tooltip"></div>
+      </section>
     </section>
 
     <div class="split-handle" id="splitHandle" title="Drag to resize panels"></div>
 
-    <!-- Right: Search / Chat (top) + Nearest Chunks (bottom) -->
+    <!-- Right: Speed/Steps + Settings + Search + Nearest Chunks -->
     <section class="results-pane">
       <div class="results-topbar">
         <div class="rag-steps" id="ragSteps">
@@ -1327,21 +1426,17 @@
             <span class="rag-step-group">AI Response</span>
             <span class="rag-step" id="stepFilter">3. Rerank</span>
             <span class="rag-step" id="stepRead">4. Reading</span>
-            <span class="rag-step" id="stepStream">5. Responding</span>
+            <span class="rag-step" id="stepThink">5. Thinking</span>
+            <span class="rag-step" id="stepStream">6. Responding</span>
           </div>
         </div>
       </div>
 
       <div class="results-settings-bar">
-        <div class="mode-switch" role="tablist" aria-label="Mode">
-          <button type="button" id="modeSearchBtn" class="active" role="tab" aria-selected="true">Search</button>
-          <button type="button" id="modeChatBtn" role="tab" aria-selected="false">Chat</button>
-        </div>
-
-        <div class="k-box" title="Number of nearest neighbors (1–64)">
+        <div class="k-box" title="Number of nearest neighbors (4–32)">
           <label for="kInput">K</label>
           <button type="button" class="k-step-btn" id="kDecBtn" aria-label="Decrease K">−</button>
-          <input id="kInput" type="number" min="4" max="1000" value="8" />
+          <input id="kInput" type="number" min="4" max="32" value="8" />
           <button type="button" class="k-step-btn" id="kIncBtn" aria-label="Increase K">+</button>
         </div>
 
@@ -1365,7 +1460,7 @@
           <button type="submit" class="gray-solid" id="searchBtn">Search</button>
         </form>
 
-        <div id="ragCard" class="rag-card" style="margin-bottom:0;">
+        <div id="ragCard" class="rag-card search-mode" style="margin-bottom:0;">
           <div class="rag-head">
             <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;min-width:0;">
               <span class="pill gray" id="ragModelLabel" style="display:none;">SEARCH</span>
@@ -1373,24 +1468,8 @@
             </div>
             <span id="ragDateBadge" class="art-date" style="font-size:0.92rem;white-space:nowrap;flex-shrink:0;"></span>
           </div>
-          <div class="rag-scroll-area" id="ragScrollArea">
-            <div id="ragQueryLine" class="rag-query-line"></div>
-            <div id="ragHeadActions" style="display:flex;align-items:center;gap:0.35rem;margin-top:0.15rem;"></div>
-            <div id="chatHistoryBox" class="chat-thread"></div>
-            <div id="ragBotRow" class="chat-bot-row" style="display:none;">
-              <img id="ragBotAvatar" class="chat-avatar" src="/assets/robourza_yapping.gif" alt="RoboUrza" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
-              <span id="ragBotAvatarFallback" class="chat-avatar-fallback" style="display:none;">🤖</span>
-              <div id="ragBody" class="rag-body chat-msg bot" style="max-width:100%;"></div>
-            </div>
-          </div>
-          <div id="ragAnswerSection" class="rag-answer-section" style="display:none;">
-            <div id="chatFollowupRow" style="display:none;gap:0.45rem;align-items:center;">
-              <input id="chatFollowupInput" type="text" placeholder="Ask Urza a question..." style="flex:1;min-width:120px;background:var(--bg-elev);color:var(--fg);border:1px solid var(--border);" />
-              <button type="button" class="cyan-btn" id="chatSendBtn">Send</button>
-              <button type="button" class="sm" id="chatResetBtn" title="Clear chat history">New Chat</button>
-              <span class="pill" id="chatCountPill" title="Sliding window: max 8 user queries (16 messages)">0/8</span>
-            </div>
-          </div>
+          <div id="ragQueryLine" class="rag-query-line"></div>
+          <div id="ragHeadActions" style="display:flex;align-items:center;gap:0.35rem;margin-top:0.25rem;"></div>
         </div>
       </div>
 
@@ -1398,7 +1477,7 @@
         <div id="nearestDivider" class="nearest-divider" style="margin-top:0;"><span>Nearest 8 chunks</span></div>
 
         <div id="resultsList" class="muted">
-          Type a query above to embed &amp; search, switch to Chat to talk with Urza, click Library to read books, or click any dot on the 2D map.
+          Type a query above to embed &amp; search, chat with Urza on the left, click Library to read books, or click any dot on the 2D map.
         </div>
       </div>
     </section>
@@ -1537,9 +1616,10 @@
       k: 8,
       efSearch: 64,
       categories: new Set(["ancap", "anag", "article", "yt"]),
+      mapStyle: "equal",
       lang: "cs",
       ragChunks: 64,
-      maxTokens: 128,
+      maxTokens: 192,
       llmFilter: true,
       reranker: "mmbert",
       prewarm: true,
@@ -1578,7 +1658,7 @@
       0: "#facc15", // ancap   -> Yellow
       1: "#a1a1aa", // anag    -> Gray
       2: "#f97316", // article -> Orange
-      3: "#ff0033", // yt      -> YouTube Red
+      3: "#f43f5e", // yt      -> Warm Rose/Crimson
     };
 
     function formatYtQuestion(q) {
@@ -1787,11 +1867,7 @@
       const answerSec = document.getElementById("ragAnswerSection");
 
       if (!keepRag) {
-        if (typeof setPaneMode === "function") setPaneMode("search", { skipFocus: true });
         ragCard.classList.add("visible", "search-mode");
-        ragCard.classList.remove("loading");
-        answerSec.style.display = "none";
-        document.getElementById("chatHistoryBox").style.display = "none";
         queryLine.style.display = "block";
         if (modePill) modePill.style.display = "none";
       }
@@ -1863,6 +1939,7 @@
           : "";
 
         const rankCls = r.category === "ancap" ? "yellow" : r.category === "article" ? "orange" : r.category === "yt" ? "red" : "gray";
+        const dateStr = ((r.category === "article" || r.category === "yt") && r.date) ? String(r.date).slice(0, 10) : "";
         const subHtml = sub
           ? (r.category === "yt" && ytQInfo && ytQInfo.truncated
               ? `<div class="res-subtitle expandable" data-expanded="0" style="color:var(--yt);cursor:pointer;" title="Click to show full question" onclick="toggleYtQuestion(this, ${r.id})">${esc(ytQInfo.short)}<span class="expand-hint">show more</span></div>`
@@ -1876,6 +1953,7 @@
               <div class="res-badges">
                 <span class="pill ${rankCls}">#${r.rank}</span>
                 <span class="pill ${rankCls}">${esc(r.chunk_id || "id " + r.id)}</span>
+                ${dateStr ? `<span class="art-date" style="font-size:0.9rem;">${esc(dateStr)}</span>` : ""}
               </div>
               <div class="score-area">
                 <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
@@ -1985,11 +2063,11 @@
         const scrollArea = document.getElementById("ragScrollArea");
         if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
       }
-      row.style.display = (hist.length > 0 || pendingUserQuery || state.paneMode === "chat") ? "flex" : "none";
+      row.style.display = "flex";
     }
 
-    async function runTextSearch(withRag = false, keepChat = false) {
-      const query = document.getElementById("queryInput").value.trim();
+    async function runTextSearch(withRag = false, keepChat = false, explicitQuery = null) {
+      const query = (explicitQuery !== null ? explicitQuery : document.getElementById("queryInput").value).trim();
       if (!query) return;
       if (withRag && !keepChat) {
         state.chatHistory = [];
@@ -2003,7 +2081,7 @@
       if (state.ragAbort) { state.ragAbort.abort(); state.ragAbort = null; }
 
       const sBtn = document.getElementById("searchBtn");
-      const ragCard = document.getElementById("ragCard");
+      const chatCard = document.getElementById("chatCard");
       const ragBody = document.getElementById("ragBody");
 
       const embedKey = `${searchQuery}|${state.usePrefix ? 1 : 0}`;
@@ -2018,7 +2096,8 @@
       setRagStep("stepSearch", isCachedEmbed ? "active" : "", "2. pg");
       setRagStep("stepFilter", "", "3. Rerank");
       setRagStep("stepRead", "", "4. Reading");
-      setRagStep("stepStream", "", "5. Responding");
+      setRagStep("stepThink", "", "5. Thinking");
+      setRagStep("stepStream", "", "6. Responding");
 
       const chatSendBtn = document.getElementById("chatSendBtn");
       let ragController = null;
@@ -2028,17 +2107,7 @@
         ragController = new AbortController();
         state.ragAbort = ragController;
         if (chatSendBtn) chatSendBtn.textContent = "Stop";
-        ragCard.classList.add("visible", "loading");
-        ragCard.classList.remove("search-mode");
-        document.getElementById("ragAnswerSection").style.display = "block";
-        const modePill = document.getElementById("ragModelLabel");
-        if (modePill) modePill.style.display = "none";
-        document.getElementById("ragExtraBadges").innerHTML = "";
-        const dBadge = document.getElementById("ragDateBadge");
-        if (dBadge) dBadge.textContent = "";
-        document.getElementById("ragHeadActions").innerHTML = "";
-        const qLine = document.getElementById("ragQueryLine");
-        if (qLine) { qLine.innerHTML = ""; qLine.style.display = "none"; }
+        if (chatCard) chatCard.classList.add("visible", "loading");
         renderChatHistory(query);
         setBotAvatarState("finding");
         const botRow = document.getElementById("ragBotRow");
@@ -2082,7 +2151,7 @@
         }
         state.ragAbort = null;
         if (chatSendBtn) chatSendBtn.textContent = "Send";
-        ragCard.classList.remove("loading");
+        if (chatCard) chatCard.classList.remove("loading");
         stopMapPulse();
         sBtn.disabled = false;
         sBtn.textContent = "Search";
@@ -2105,6 +2174,7 @@
 
       const tStart = performance.now();
       let filterDoneAt = state.llmFilter ? null : tStart;
+      let thinkingAt = null;
       let firstTokenAt = null;
       let keptSummary = "";
       let filterDoneCount = 0;
@@ -2150,7 +2220,7 @@
         if (firstTokenAt) {
           const genSec = Math.max(0.1, (performance.now() - firstTokenAt) / 1000);
           const tps = (tokenCount / genSec).toFixed(1);
-          setRagStep("stepStream", "active", `5. Responding (${tps} t/s)`);
+          setRagStep("stepStream", "active", `6. Responding (${tps} t/s)`);
         }
       }, 100);
 
@@ -2226,10 +2296,6 @@
               currentTurnChunkIds = Array.isArray(msg.new_chunk_ids) ? msg.new_chunk_ids : [];
               reusedChunkCount = Array.isArray(msg.reused_chunk_ids) ? msg.reused_chunk_ids.length : 0;
               if (reusedChunkCount > 0) {
-                const badgesEl = document.getElementById("ragExtraBadges");
-                if (badgesEl) {
-                  badgesEl.innerHTML += `<span class="pill" title="Skipped chunks already in active 8-message window">${reusedChunkCount} cached</span>`;
-                }
                 if (state.llmFilter) {
                   setRagStep("stepFilter", "done", `3. Rerank (${filterCandidates}→${filterKept} • ${fmtTime(filterMsVal)} • ⚡ ${reusedChunkCount} cached)`);
                 } else {
@@ -2246,13 +2312,31 @@
               setRagStep("stepRead", "active", `4. Reading (${readProgress}${prefillTxt})`);
               setBotAvatarState("reading");
             }
+            if (msg.phase === "thinking") {
+              setRagStep("stepRead", "done", "4. Reading");
+              setRagStep("stepStream", "active", "5. Thinking...");
+            }
+            if (msg.phase === "thinking") {
+              if (!thinkingAt) {
+                thinkingAt = performance.now();
+                const readMs = filterDoneAt ? (thinkingAt - filterDoneAt) : (thinkingAt - tStart);
+                const prefillTxt = overlapSavedMs > 0 ? ` • ⚡ -${fmtTime(overlapSavedMs)}` : "";
+                setRagStep("stepRead", "done", `4. Reading (${fmtTime(readMs)}${prefillTxt})`);
+                setRagStep("stepThink", "active", "5. Thinking");
+              }
+            }
             if (msg.token) {
               if (!firstTokenAt) {
                 firstTokenAt = performance.now();
-                const readMs = filterDoneAt ? (firstTokenAt - filterDoneAt) : (firstTokenAt - tStart);
-                const prefillTxt = overlapSavedMs > 0 ? ` • ⚡ -${fmtTime(overlapSavedMs)}` : "";
-                setRagStep("stepRead", "done", `4. Reading (${fmtTime(readMs)}${prefillTxt})`);
-                setRagStep("stepStream", "active", "5. Responding");
+                if (!thinkingAt) {
+                  const readMs = filterDoneAt ? (firstTokenAt - filterDoneAt) : (firstTokenAt - tStart);
+                  const prefillTxt = overlapSavedMs > 0 ? ` • ⚡ -${fmtTime(overlapSavedMs)}` : "";
+                  setRagStep("stepRead", "done", `4. Reading (${fmtTime(readMs)}${prefillTxt})`);
+                  setRagStep("stepThink", "done", "5. Thinking (0ms)");
+                } else {
+                  setRagStep("stepThink", "done", `5. Thinking (${fmtTime(firstTokenAt - thinkingAt)})`);
+                }
+                setRagStep("stepStream", "active", "6. Responding");
                 setBotAvatarState("yapping");
               }
               tokenCount += 1;
@@ -2264,7 +2348,7 @@
             if (msg.done === true) {
               const genMs = firstTokenAt ? (performance.now() - firstTokenAt) : (msg.llm_ms || 0);
               const tpsStr = tokenCount > 0 && genMs > 0 ? `${(tokenCount / Math.max(0.1, genMs / 1000)).toFixed(1)} t/s • ` : "";
-              setRagStep("stepStream", "done", `5. Done (${tpsStr}${fmtTime(genMs)})`);
+              setRagStep("stepStream", "done", `6. Done (${tpsStr}${fmtTime(genMs)})`);
               if (acc.trim()) {
                 state.chatHistory.push({ role: "user", content: query, chunk_ids: currentTurnChunkIds });
                 state.chatHistory.push({ role: "assistant", content: acc.trim(), chunk_ids: [] });
@@ -2298,7 +2382,7 @@
         clearInterval(timerId);
         state.ragAbort = null;
         if (chatSendBtn) chatSendBtn.textContent = "Send";
-        ragCard.classList.remove("loading");
+        if (chatCard) chatCard.classList.remove("loading");
         stopMapPulse();
         sBtn.disabled = false;
       }
@@ -2759,22 +2843,28 @@
         state.categories.has("article"),
         state.categories.has("yt"),
       ];
-      const r = md.count > 5000 ? Math.max(1.15, baseR * 0.58) : baseR;
-      const d = r * 2;
-      bgCtx.globalAlpha = hasFocus ? (isLight ? 0.20 : 0.16) : (md.count > 5000 ? (isLight ? 0.48 : 0.42) : 0.95);
+      const baseR2 = md.count > 5000 ? Math.max(1.15, baseR * 0.58) : baseR;
 
       // Draw per category (yt first so books/articles stay visible on top)
       const order = [3, 2, 1, 0];
       const { count, xs, ys, cats } = md;
       for (const cIdx of order) {
         if (!catMask[cIdx]) continue;
+        const isYt = cIdx === 3;
+        const step = isYt ? Math.max(1, Math.floor(count / 1500)) : 1;
+        const r = isYt ? Math.max(1.7, baseR2 * 1.45) : Math.max(2.1, baseR2 * 1.7);
+        const alpha = isYt ? (hasFocus ? 0.55 : 1.0) : (hasFocus ? 0.65 : 1.0);
+
+        bgCtx.globalAlpha = alpha;
         bgCtx.fillStyle = CAT_COLORS[cIdx];
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < count; i += step) {
           if (cats[i] !== cIdx) continue;
           const sx = cx + xs[i] * s;
           const sy = cy - ys[i] * s;
           if (sx < -6 || sx > w + 6 || sy < -6 || sy > h + 6) continue;
-          bgCtx.fillRect(sx - r, sy - r, d, d);
+          bgCtx.beginPath();
+          bgCtx.arc(sx, sy, r, 0, Math.PI * 2);
+          bgCtx.fill();
         }
       }
       bgCtx.globalAlpha = 1;
@@ -2795,7 +2885,7 @@
       const hasFocus = state.queryPos !== null;
       const baseR = Math.max(2.3, Math.min(5.8, 2.7 * Math.sqrt(state.transform.scale)));
 
-      const key = `${w.toFixed(0)}|${h.toFixed(0)}|${dpr}|${isLight ? 1 : 0}|${hasFocus ? 1 : 0}|${state.transform.x.toFixed(1)}|${state.transform.y.toFixed(1)}|${state.transform.scale.toFixed(4)}|${Array.from(state.categories).sort().join(",")}`;
+      const key = `${w.toFixed(0)}|${h.toFixed(0)}|${dpr}|${isLight ? 1 : 0}|${hasFocus ? 1 : 0}|${state.mapStyle}|${state.transform.x.toFixed(1)}|${state.transform.y.toFixed(1)}|${state.transform.scale.toFixed(4)}|${Array.from(state.categories).sort().join(",")}`;
       if (key !== bgCacheKey) {
         rebuildBgCanvas(w, h, dpr, isLight, hasFocus, baseR);
         bgCacheKey = key;
@@ -2845,7 +2935,7 @@
           ancap: isLight ? "#ca8a04" : "#facc15",
           article: isLight ? "#ea580c" : "#f97316",
           anag: isLight ? "#52525b" : "#a1a1aa",
-          yt: isLight ? "#dc2626" : "#ff0033",
+          yt: isLight ? "#e11d48" : "#f43f5e",
         };
         const srcAlpha = {
           ancap: isLight ? "rgba(202, 138, 4, 0.35)" : "rgba(250, 204, 21, 0.38)",
@@ -3072,8 +3162,7 @@
       const q = fInput.value.trim();
       if (!q) return;
       fInput.value = "";
-      document.getElementById("queryInput").value = q;
-      runTextSearch(true, true);
+      runTextSearch(true, true, q);
     }
     document.getElementById("chatSendBtn").addEventListener("click", () => {
       if (state.ragAbort) {
@@ -3085,85 +3174,17 @@
     document.getElementById("chatFollowupInput").addEventListener("keydown", e => {
       if (e.key === "Enter") { e.preventDefault(); sendChatFollowup(); }
     });
-    function setPaneMode(mode, opts = {}) {
-      state.paneMode = mode;
-      if (!opts.skipSave) { try { localStorage.setItem("urza_pane_mode", mode); } catch (_) {} }
-      const isChat = mode === "chat";
-      const sTab = document.getElementById("modeSearchBtn");
-      const cTab = document.getElementById("modeChatBtn");
-      const paneTop = document.getElementById("paneTop");
-      const searchForm = document.getElementById("searchForm");
-      const ragCard = document.getElementById("ragCard");
-      const ansSec = document.getElementById("ragAnswerSection");
-      const qLine = document.getElementById("ragQueryLine");
-      const chatBox = document.getElementById("chatHistoryBox");
-      const ragBody = document.getElementById("ragBody");
-      const modePill = document.getElementById("ragModelLabel");
-      const row = document.getElementById("chatFollowupRow");
-
-      if (sTab) { sTab.classList.toggle("active", !isChat); sTab.setAttribute("aria-selected", String(!isChat)); }
-      if (cTab) { cTab.classList.toggle("active", isChat); cTab.setAttribute("aria-selected", String(isChat)); }
-      if (paneTop) paneTop.classList.toggle("chat-active", isChat);
-      if (searchForm) searchForm.style.display = isChat ? "none" : "flex";
-
-      if (!isChat) {
-        if (ansSec) ansSec.style.display = "none";
-        if (chatBox) chatBox.style.display = "none";
-        const botRow = document.getElementById("ragBotRow");
-        if (botRow) botRow.style.display = "none";
-        if (ragBody) ragBody.style.display = "none";
-        if (ragCard) {
-          if (qLine && qLine.innerHTML.trim()) {
-            ragCard.classList.add("visible", "search-mode");
-            qLine.style.display = "block";
-            if (modePill) modePill.style.display = "none";
-          } else {
-            ragCard.classList.remove("visible");
-          }
-        }
-        if (!opts.skipFocus) document.getElementById("queryInput")?.focus();
-      } else {
-        if (qLine) qLine.style.display = "none";
-        if (state.chatHistory.length === 0 && !state.ragAbort) {
-          resetToEmptyChat(opts);
-        } else {
-          if (ragCard) {
-            ragCard.classList.add("visible");
-            ragCard.classList.remove("search-mode");
-          }
-          if (ansSec) ansSec.style.display = "block";
-          if (modePill) modePill.style.display = "none";
-          renderChatHistory();
-          if (row) row.style.display = "flex";
-          if (!opts.skipFocus) document.getElementById("chatFollowupInput")?.focus();
-        }
-      }
-    }
-
     function resetToEmptyChat(opts = {}) {
       if (state.ragAbort) { state.ragAbort.abort(); state.ragAbort = null; }
       state.chatHistory = [];
-      state.queryChunkId = null;
-      const ragCard = document.getElementById("ragCard");
-      const ansSec = document.getElementById("ragAnswerSection");
+      const chatCard = document.getElementById("chatCard");
       const row = document.getElementById("chatFollowupRow");
       const ragBody = document.getElementById("ragBody");
-      const modePill = document.getElementById("ragModelLabel");
-      const extraBadges = document.getElementById("ragExtraBadges");
-      const dateBadge = document.getElementById("ragDateBadge");
-      const headActions = document.getElementById("ragHeadActions");
-      const queryLine = document.getElementById("ragQueryLine");
       const stepsEl = document.getElementById("ragSteps");
-      if (ragCard) {
-        ragCard.classList.add("visible");
-        ragCard.classList.remove("search-mode", "loading");
+      if (chatCard) {
+        chatCard.classList.add("visible");
+        chatCard.classList.remove("loading");
       }
-      if (ansSec) ansSec.style.display = "block";
-      if (modePill) modePill.style.display = "none";
-      if (extraBadges) extraBadges.innerHTML = "";
-      if (dateBadge) dateBadge.textContent = "";
-      if (headActions) headActions.innerHTML = "";
-      if (queryLine) { queryLine.innerHTML = ""; queryLine.style.display = "none"; }
       if (stepsEl) stepsEl.style.display = "flex";
       const chatSendBtn = document.getElementById("chatSendBtn");
       if (chatSendBtn) chatSendBtn.textContent = "Send";
@@ -3171,7 +3192,8 @@
       setRagStep("stepSearch", "", "2. pg");
       setRagStep("stepFilter", "", "3. Rerank");
       setRagStep("stepRead", "", "4. Reading");
-      setRagStep("stepStream", "", "5. Responding");
+      setRagStep("stepThink", "", "5. Thinking");
+      setRagStep("stepStream", "", "6. Responding");
       if (ragBody) {
         setBotAvatarState("yapping");
         const botRow = document.getElementById("ragBotRow");
@@ -3191,8 +3213,6 @@
     document.getElementById("tabArticles").addEventListener("click", () => switchReaderTab("articles"));
     document.getElementById("readerLangCs").addEventListener("click", () => setLang("cs"));
     document.getElementById("readerLangEn").addEventListener("click", () => setLang("en"));
-    document.getElementById("modeSearchBtn").addEventListener("click", () => setPaneMode("search"));
-    document.getElementById("modeChatBtn").addEventListener("click", () => setPaneMode("chat"));
     document.getElementById("closeChatBtn").addEventListener("click", () => document.getElementById("chatModal").classList.remove("open"));
     document.getElementById("chatModal").addEventListener("click", e => {
       if (e.target.id === "chatModal") document.getElementById("chatModal").classList.remove("open");
@@ -3262,7 +3282,7 @@
     document.getElementById("langBtnCs").addEventListener("click", () => setLang("cs"));
     document.getElementById("langBtnEn").addEventListener("click", () => setLang("en"));
     function setK(val, skipQuery = false) {
-      const next = Math.max(4, Math.min(1000, parseInt(val, 10) || 8));
+      const next = Math.max(4, Math.min(32, parseInt(val, 10) || 8));
       state.k = next;
       document.getElementById("kInput").value = next;
       try { localStorage.setItem("urza_k", String(next)); } catch (_) {}
@@ -3293,6 +3313,40 @@
         rerunCurrentQuery();
       });
     });
+
+    (() => {
+      const col = document.getElementById("leftCol");
+      const sw = document.getElementById("leftViewSwitch");
+      const flipBtn = document.getElementById("swapLeftStackBtn");
+      if (!col || !sw) return;
+      const applyView = view => {
+        col.classList.remove("view-map", "view-chat");
+        if (view === "map") col.classList.add("view-map");
+        else if (view === "chat") col.classList.add("view-chat");
+        sw.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+        try { localStorage.setItem("urza_left_view", view); } catch (_) {}
+        resizeCanvas();
+      };
+      sw.querySelectorAll("button").forEach(b => b.addEventListener("click", () => applyView(b.dataset.view)));
+      if (flipBtn) {
+        let flipped = localStorage.getItem("urza_left_flipped") === "1";
+        const applyFlip = () => {
+          col.classList.toggle("stack-flipped", flipped);
+          flipBtn.classList.toggle("active-toggle", flipped);
+          resizeCanvas();
+        };
+        flipBtn.addEventListener("click", () => {
+          flipped = !flipped;
+          localStorage.setItem("urza_left_flipped", flipped ? "1" : "0");
+          applyFlip();
+        });
+        applyFlip();
+      }
+      try {
+        const savedView = localStorage.getItem("urza_left_view");
+        if (savedView && ["both", "map", "chat"].includes(savedView)) applyView(savedView);
+      } catch (_) {}
+    })();
 
     document.getElementById("resetZoomBtn").addEventListener("click", () => { state.transform = { x: 0, y: 0, scale: 1 }; drawMap(); });
     document.getElementById("randomDotBtn").addEventListener("click", async () => {

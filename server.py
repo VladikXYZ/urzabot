@@ -51,7 +51,7 @@ ASSET_MIME_TYPES = {
 GEMMA_URL = os.environ.get("GEMMA_URL", "http://127.0.0.1:8081").rstrip("/")
 LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:8082").rstrip("/")
 LLM_MANAGED = os.environ.get("LLM_MANAGED", "1") != "0"
-LLM_NAME = os.environ.get("LLM_NAME", "Gemma-4-E4B-it-qat")
+LLM_NAME = os.environ.get("LLM_NAME", "Gemma-4-E2B-it-qat")
 FILTER_URL = os.environ.get("FILTER_URL", "http://127.0.0.1:8084").rstrip("/")
 FILTER_NAME = os.environ.get("FILTER_NAME", "mmBERT-small-Q8")
 FILTER2_URL = os.environ.get("FILTER2_URL", "http://127.0.0.1:8084").rstrip("/")
@@ -425,7 +425,7 @@ def check_llama_health(base_url: str) -> bool:
 LLM_PROC: subprocess.Popen | None = None
 LLM_PROC_LOCK = threading.Lock()
 ACTIVE_LLM_CFG: dict = {
-    "model": os.environ.get("LLM_MODEL_FILE", "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"),
+    "model": os.environ.get("LLM_MODEL_FILE", "gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf"),
     "mtp": False,
     "mtp_n": 3,
     "switching": False,
@@ -497,8 +497,8 @@ def start_managed_llm(model_file: str, mtp: bool = False, mtp_n: int = 3) -> dic
         "--device", "none",
         "-ngl", "0",
         "-t", "2",
-        "--ctx-size", "6144",
-        "-ub", "512",
+        "--ctx-size", "16384",
+        "-ub", "256",
         "-np", "1",
         "-fa", "on",
         "--jinja",
@@ -1090,15 +1090,20 @@ SYSTEM_PROMPT_EN = (
 CHAT_MAX_PRIOR_MESSAGES = 14  # 7 prior turns (14 msgs) + current turn (2 msgs) = 8 user queries (16 msgs) max in window
 
 
-def _format_excerpts_blob(chunks: list[dict], is_cs: bool, label_word: str, merge: bool = True) -> str:
+def _format_excerpts_blob(chunks: list[dict], is_cs: bool, label_word: str, merge: bool = True, max_chars: int = 40000) -> str:
     merged = merge_consecutive_chunks(chunks) if merge else list(chunks)
     parts = []
+    total_chars = 0
     for idx, c in enumerate(merged, start=1):
         header = format_chunk_metadata(c, is_cs)
         text = str((c.get("text_cs") if is_cs else c.get("text_en")) or c.get("text_cs") or "").strip()
         sc = c.get("filter_score")
         rel = f" | {'Relevantnost' if is_cs else 'Relevance'}: {round(float(sc) * 100)}%" if sc is not None else ""
-        parts.append(f"[{label_word} {idx}{rel}] {header}\n{text}")
+        entry = f"[{label_word} {idx}{rel}] {header}\n{text}"
+        if parts and (total_chars + len(entry)) > max_chars:
+            break
+        parts.append(entry)
+        total_chars += len(entry)
     return "\n\n---\n\n".join(parts)
 
 
@@ -1886,7 +1891,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
             chunks = search_payload["results"]
 
         rag_chunks = min(max(int(body.get("rag_chunks", 64)), 1), 1000)
-        max_tokens = min(max(int(body.get("max_tokens", 512)), 64), 4096)
+        max_tokens = min(max(int(body.get("max_tokens", 192)), 64), 4096)
         lang = body.get("lang", "cs")
         use_llm_filter = bool(body.get("llm_filter", True))
         reranker_key = str(body.get("reranker", "mmbert")).strip().lower()
@@ -1939,9 +1944,9 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                     {
                         "messages": messages,
                         "max_tokens": max_tokens,
-                        "temperature": 1.0,
-                        "top_p": 0.95,
-                        "top_k": 64,
+                        "temperature": 0.25,
+                        "top_p": 0.9,
+                        "min_p": 0.05,
                         "repeat_penalty": 1.05,
                         "cache_prompt": True,
                         "chat_template_kwargs": {"enable_thinking": False},
@@ -1990,7 +1995,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
             raise ValueError("No context chunks provided")
 
         rag_chunks = min(max(int(body.get("rag_chunks", 64)), 1), 1000)
-        max_tokens = min(max(int(body.get("max_tokens", 512)), 64), 4096)
+        max_tokens = min(max(int(body.get("max_tokens", 192)), 64), 4096)
         lang = body.get("lang", "cs")
         use_llm_filter = bool(body.get("llm_filter", True))
         reranker_key = str(body.get("reranker", "mmbert")).strip().lower()
@@ -2083,9 +2088,9 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                     {
                         "messages": messages,
                         "max_tokens": max_tokens,
-                        "temperature": 1.0,
-                        "top_p": 0.95,
-                        "top_k": 64,
+                        "temperature": 0.25,
+                        "top_p": 0.9,
+                        "min_p": 0.05,
                         "repeat_penalty": 1.05,
                         "cache_prompt": True,
                         "id_slot": 0,
@@ -2108,6 +2113,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                         self.wfile.flush()
                         return
 
+                    thinking_sent = False
                     with upstream:
                         for raw_line in upstream:
                             line = raw_line.decode("utf-8", errors="replace").strip()
@@ -2131,6 +2137,10 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                                     )
                                     self.wfile.flush()
                                 delta = chunk_obj.get("choices", [{}])[0].get("delta", {})
+                                if delta.get("reasoning_content") and not thinking_sent:
+                                    thinking_sent = True
+                                    self.wfile.write(f"data: {json.dumps({'phase': 'thinking'})}\n\n".encode("utf-8"))
+                                    self.wfile.flush()
                                 token = delta.get("content")
                                 if token:
                                     self.wfile.write(f"data: {json.dumps({'token': token})}\n\n".encode("utf-8"))
