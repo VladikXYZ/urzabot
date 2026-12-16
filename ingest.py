@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """
-Ingest chunks/all_chunks.json + chunks/embeddinggemma_2_vectors.npy + full books & articles
-into PostgreSQL + pgvector (EmbeddingGemma 2 only).
+Ingest real_chunks/ (ancap, anag, articles, yt) using Czech embeddings only:
+  - PostgreSQL `chunks` table stores ONLY (id, category, pca_x, pca_y, embedding halfvec(768))
+  - Binary payload store `real_chunks/payloads.bin` + `real_chunks/payloads_idx.npy` for O(1) pread lookup
+  - Binary map file `real_chunks/map_points.bin` (<iffI per point = 16 bytes/point)
+  - Full books & articles index still loaded into PostgreSQL (`book_sections`, `articles`)
 
 Usage:
     python3 ingest.py
@@ -9,6 +12,7 @@ Usage:
 
 import argparse
 import json
+import struct
 import sys
 import time
 from pathlib import Path
@@ -17,23 +21,41 @@ import numpy as np
 import psycopg
 
 
+SOURCES = [
+    ("ancap", "book", "ancap", 0),
+    ("anag", "book", "anag", 1),
+    ("article", "article", "articles", 2),
+    ("yt", "yt", "yt", 3),
+]
+
+
 def compute_pca_2d(mat: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
     """Compute exact 2D PCA coordinates scaled to [-1, 1] and return projection basis."""
-    x = mat.astype(np.float64)
+    x = mat.astype(np.float64, copy=False)
     mean = x.mean(axis=0)
-    xc = x - mean
-    cov = xc.T @ xc
+    dim = x.shape[1]
+    cov = np.zeros((dim, dim), dtype=np.float64)
+    step = 10000
+    for i in range(0, x.shape[0], step):
+        xc = x[i : i + step] - mean
+        cov += xc.T @ xc
     eigvals, eigvecs = np.linalg.eigh(cov)
     top2 = eigvecs[:, -2:][:, ::-1]
-    proj = xc @ top2
+
+    px = np.empty(x.shape[0], dtype=np.float64)
+    py = np.empty(x.shape[0], dtype=np.float64)
+    for i in range(0, x.shape[0], step):
+        xc = x[i : i + step] - mean
+        proj = xc @ top2
+        px[i : i + step] = proj[:, 0]
+        py[i : i + step] = proj[:, 1]
+
     total_var = float(np.sum(np.maximum(eigvals, 0.0))) or 1.0
     var_ratio = [
         round(float(max(eigvals[-1], 0.0) / total_var), 4),
         round(float(max(eigvals[-2], 0.0) / total_var), 4),
     ]
 
-    px = proj[:, 0]
-    py = proj[:, 1]
     min_x, max_x = float(px.min()), float(px.max())
     min_y, max_y = float(py.min()), float(py.max())
     span_x = (max_x - min_x) or 1.0
@@ -54,58 +76,146 @@ def compute_pca_2d(mat: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
 
 
 def format_vec(arr: np.ndarray) -> str:
-    return "[" + ",".join(f"{v:.8g}" for v in arr.tolist()) + "]"
+    return "[" + ",".join(f"{v:.6g}" for v in arr.tolist()) + "]"
 
 
-def classify_chunk(c: dict) -> tuple[str, str, str]:
-    """Return (category, type, src) for a record in chunks/all_chunks.json."""
-    cid = str(c.get("chunk_id", ""))
-    if cid.startswith("AC"):
-        return "ancap", "book", "ancap"
-    if cid.startswith("AG"):
-        return "anag", "book", "anag"
-    url = str(c.get("url", "") or c.get("src", ""))
-    return "article", "article", url
+def load_source_cs(real_dir: Path, category: str, ctype: str, stem: str, cat_idx: int) -> tuple[list[dict], np.ndarray]:
+    json_path = real_dir / f"{stem}.json"
+    cs_path = real_dir / f"{stem}_cs_embeddings.npz"
+
+    with json_path.open("r", encoding="utf-8") as f:
+        records = json.load(f)
+
+    cs_npz = np.load(cs_path)
+    cs_ids = cs_npz["chunk_ids"].tolist()
+    cs_vecs = cs_npz["embeddings"].astype(np.float32, copy=False)
+
+    if len(records) != len(cs_ids):
+        sys.exit(f"Length mismatch in {stem}: json={len(records)}, cs={len(cs_ids)}")
+
+    rec_ids = [str(r.get("chunk_id", "")) for r in records]
+    if cs_ids != rec_ids:
+        if set(cs_ids) == set(rec_ids):
+            cs_map = {str(cid): idx for idx, cid in enumerate(cs_ids)}
+            cs_vecs = np.vstack([cs_vecs[cs_map[cid]] for cid in rec_ids])
+        else:
+            print(f"  Note: {stem} chunk_ids renamed ({cs_ids[0]} -> {rec_ids[0]}), using 1:1 positional alignment.", flush=True)
+
+    norms = np.linalg.norm(cs_vecs, axis=1, keepdims=True)
+    cs_vecs = cs_vecs / np.maximum(norms, 1e-12)
+
+    for r in records:
+        r["_category"] = category
+        r["_ctype"] = ctype
+        r["_cat_idx"] = cat_idx
+
+    print(f"  Loaded {stem}: {len(records):,} chunks | cs={cs_vecs.shape}", flush=True)
+    return records, cs_vecs
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingest Urza chunks, vectors, and full texts into PostgreSQL")
+    parser = argparse.ArgumentParser(description="Ingest Czech real_chunks into lean PostgreSQL + binary payload store")
     parser.add_argument("--db", default="vectordb")
     parser.add_argument("--dsn", default=None)
-    parser.add_argument("--chunks", default="chunks/all_chunks.json")
-    parser.add_argument("--vectors", default="chunks/embeddinggemma_2_vectors.npy")
+    parser.add_argument("--real-dir", default="real_chunks")
     parser.add_argument("--ancap", default="texts/ancap_full.json")
     parser.add_argument("--anag", default="texts/anag_full.json")
     parser.add_argument("--arts", default="texts/arts_full.json")
     args = parser.parse_args()
 
     t0 = time.perf_counter()
-    with Path(args.chunks).open("r", encoding="utf-8") as f:
-        chunks = json.load(f)
-    vecs_raw = np.load(args.vectors).astype(np.float64)
-    raw_norms = np.linalg.norm(vecs_raw, axis=1, keepdims=True)
-    vecs = (vecs_raw / np.maximum(raw_norms, 1e-12)).astype(np.float32)
+    real_dir = Path(args.real_dir)
 
-    n = len(chunks)
-    if vecs.shape[0] != n:
-        sys.exit(f"Row mismatch: chunks={n}, vectors={vecs.shape}")
-    dim = int(vecs.shape[1])
-    print(f"Loaded {n:,} chunks | embeddinggemma_2: ({n}, {dim}) [float32 L2-normalized]", flush=True)
+    all_records: list[dict] = []
+    cs_list: list[np.ndarray] = []
+    print(f"Loading Czech sources from {real_dir}/...", flush=True)
+    for category, ctype, stem, cat_idx in SOURCES:
+        recs, vcs = load_source_cs(real_dir, category, ctype, stem, cat_idx)
+        all_records.extend(recs)
+        cs_list.append(vcs)
 
-    norms = np.linalg.norm(vecs.astype(np.float64), axis=1).astype(np.float32)
-    print("Computing 2D PCA projection...", flush=True)
-    pca_x, pca_y, pca_basis = compute_pca_2d(vecs)
+    vecs_cs = np.vstack(cs_list)
+    del cs_list
+    n = len(all_records)
+    dim = int(vecs_cs.shape[1])
+    print(f"Total chunks: {n:,} | dim={dim}", flush=True)
+
+    print("Computing 2D PCA projection (CS)...", flush=True)
+    pca_x, pca_y, basis_cs = compute_pca_2d(vecs_cs)
+    print(f"  CS PCA variance: PC1={basis_cs['var'][0]*100:.1f}%, PC2={basis_cs['var'][1]*100:.1f}%", flush=True)
+
+    # 1. Write binary payload store + offset index + binary map points + deduplicated map titles
+    print("Writing binary payload store (payloads.bin + payloads_idx.npy + map_points.bin + map_titles.json)...", flush=True)
+    t_bin = time.perf_counter()
+    payload_path = real_dir / "payloads.bin"
+    idx_path = real_dir / "payloads_idx.npy"
+    map_bin_path = real_dir / "map_points.bin"
+    map_titles_path = real_dir / "map_titles.json"
+
+    offsets = np.empty((n, 2), dtype=np.uint64)
+    titles_map: dict[tuple[str, str], int] = {}
+    title_idx_list: list[int] = []
+    cat_offsets: dict[str, int] = {}
+    pos = 0
+    with payload_path.open("wb") as pf, map_bin_path.open("wb") as mf:
+        for i, c in enumerate(all_records):
+            cat = c["_category"]
+            if cat not in cat_offsets:
+                cat_offsets[cat] = i
+            ctype = c["_ctype"]
+            cat_idx = c["_cat_idx"]
+            src = str(c.get("source", "") or c.get("url", "") or c.get("src", "") or cat)
+            t_sec = c.get("time")
+            t_sec_int = int(t_sec) if isinstance(t_sec, (int, float)) else None
+            tcs = str(c.get("title_cs", "") or "")
+            ten = str(c.get("title_en", "") or "")
+            tkey = (tcs, ten)
+            if tkey not in titles_map:
+                titles_map[tkey] = len(titles_map)
+            title_idx_list.append(titles_map[tkey])
+            rec = {
+                "id": i,
+                "chunk_id": str(c.get("chunk_id", f"C{i:05d}")),
+                "category": cat,
+                "type": ctype,
+                "src": src,
+                "date": str(c.get("date", "") or ""),
+                "time_sec": t_sec_int,
+                "title_cs": tcs,
+                "subtitle_cs": str(c.get("subtitle_cs", "") or ""),
+                "text_cs": str(c.get("text_cs", "") or ""),
+                "q_cs": str(c.get("q_cs", "") or ""),
+                "title_en": ten,
+                "subtitle_en": str(c.get("subtitle_en", "") or ""),
+                "text_en": str(c.get("text_en", "") or ""),
+                "q_en": str(c.get("q_en", "") or ""),
+                "pca": [round(float(pca_x[i]), 5), round(float(pca_y[i]), 5)],
+            }
+            raw = json.dumps(rec, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            pf.write(raw)
+            offsets[i, 0] = pos
+            offsets[i, 1] = len(raw)
+            pos += len(raw)
+
+            # Binary map point: <iffI (int32 id, float32 x, float32 y, uint32 cat_idx) = 16 bytes
+            mf.write(struct.pack("<iffI", i, float(pca_x[i]), float(pca_y[i]), cat_idx))
+
+    np.save(idx_path, offsets)
+    titles_table = [[k[0], k[1]] for k in titles_map.keys()]
+    map_titles_path.write_text(
+        json.dumps({"titles": titles_table, "idx": title_idx_list, "cat_offsets": cat_offsets}, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
     print(
-        f"  PCA explained variance: PC1={pca_basis['var'][0]*100:.1f}%, PC2={pca_basis['var'][1]*100:.1f}%",
+        f"  Wrote payloads.bin ({pos / 1e6:.1f} MB) + payloads_idx.npy + map_points.bin ({n * 16 / 1e6:.2f} MB) in {time.perf_counter() - t_bin:.2f}s",
         flush=True,
     )
 
-    with Path(args.ancap).open("r", encoding="utf-8") as f:
-        ancap_sections = json.load(f)
-    with Path(args.anag).open("r", encoding="utf-8") as f:
-        anag_sections = json.load(f)
-    with Path(args.arts).open("r", encoding="utf-8") as f:
-        arts_all = json.load(f)
+    has_books = Path(args.ancap).is_file() and Path(args.anag).is_file()
+    has_arts = Path(args.arts).is_file()
+    ancap_sections = json.loads(Path(args.ancap).read_text(encoding="utf-8")) if has_books else []
+    anag_sections = json.loads(Path(args.anag).read_text(encoding="utf-8")) if has_books else []
+    arts_all = json.loads(Path(args.arts).read_text(encoding="utf-8")) if has_arts else []
 
     dsn = args.dsn or f"dbname={args.db}"
     print(f"Connecting to PostgreSQL ({dsn})...", flush=True)
@@ -114,36 +224,28 @@ def main() -> None:
         with conn.cursor() as cur:
             cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
             cur.execute("DROP TABLE IF EXISTS chunks;")
-            cur.execute("DROP TABLE IF EXISTS book_sections;")
-            cur.execute("DROP TABLE IF EXISTS articles;")
+            if has_books:
+                cur.execute("DROP TABLE IF EXISTS book_sections;")
+            if has_arts:
+                cur.execute("DROP TABLE IF EXISTS articles;")
             cur.execute("DROP TABLE IF EXISTS db_meta;")
 
+            # Lean vector-only table in PostgreSQL (zero text bloat)
             cur.execute(
                 f"""
                 CREATE TABLE chunks (
                     id INTEGER PRIMARY KEY,
-                    chunk_id TEXT UNIQUE NOT NULL,
                     category TEXT NOT NULL,
-                    type TEXT NOT NULL,
-                    src TEXT NOT NULL,
-                    date TEXT NOT NULL,
-                    title_cs TEXT NOT NULL,
-                    subtitle_cs TEXT NOT NULL,
-                    text_cs TEXT NOT NULL,
-                    title_en TEXT NOT NULL,
-                    subtitle_en TEXT NOT NULL,
-                    text_en TEXT NOT NULL,
-                    gemma_norm REAL NOT NULL,
-                    pca_gemma_x REAL NOT NULL,
-                    pca_gemma_y REAL NOT NULL,
-                    embeddinggemma_2 vector({dim}) NOT NULL
+                    pca_x REAL NOT NULL,
+                    pca_y REAL NOT NULL,
+                    embedding halfvec({dim}) NOT NULL
                 );
                 """
             )
 
             cur.execute(
                 """
-                CREATE TABLE book_sections (
+                CREATE TABLE IF NOT EXISTS book_sections (
                     id SERIAL PRIMARY KEY,
                     book_slug TEXT NOT NULL,
                     book_title_cs TEXT NOT NULL,
@@ -162,7 +264,7 @@ def main() -> None:
 
             cur.execute(
                 """
-                CREATE TABLE articles (
+                CREATE TABLE IF NOT EXISTS articles (
                     id SERIAL PRIMARY KEY,
                     url TEXT NOT NULL,
                     title_cs TEXT NOT NULL,
@@ -182,106 +284,88 @@ def main() -> None:
                 """
             )
 
-            print("Bulk-loading chunks via COPY...", flush=True)
+            print("Bulk-loading lean vectors via COPY...", flush=True)
             t_copy = time.perf_counter()
             with cur.copy(
-                """
-                COPY chunks (
-                    id, chunk_id, category, type, src, date,
-                    title_cs, subtitle_cs, text_cs,
-                    title_en, subtitle_en, text_en,
-                    gemma_norm, pca_gemma_x, pca_gemma_y,
-                    embeddinggemma_2
-                ) FROM STDIN
-                """
+                "COPY chunks (id, category, pca_x, pca_y, embedding) FROM STDIN"
             ) as copy:
-                for i, c in enumerate(chunks):
-                    category, ctype, src = classify_chunk(c)
+                for i, c in enumerate(all_records):
                     copy.write_row(
                         (
                             i,
-                            str(c.get("chunk_id", f"C{i:04d}")),
-                            category,
-                            ctype,
-                            src,
-                            str(c.get("date", "") or ""),
-                            str(c.get("title_cs", "") or ""),
-                            str(c.get("subtitle_cs", "") or ""),
-                            str(c.get("text_cs", "") or ""),
-                            str(c.get("title_en", "") or ""),
-                            str(c.get("subtitle_en", "") or ""),
-                            str(c.get("text_en", "") or ""),
-                            float(norms[i]),
+                            c["_category"],
                             float(pca_x[i]),
                             float(pca_y[i]),
-                            format_vec(vecs[i]),
+                            format_vec(vecs_cs[i]),
                         )
                     )
-            print(f"Copied {n:,} chunks in {time.perf_counter() - t_copy:.2f}s", flush=True)
+                    if (i + 1) % 25000 == 0:
+                        print(f"  Copied {i + 1:,}/{n:,}...", flush=True)
+            print(f"Copied {n:,} vectors in {time.perf_counter() - t_copy:.2f}s", flush=True)
 
-            print("Loading full books (Anarchokapitalismus & Anarchoagorismus)...", flush=True)
-            book_defs = [
-                ("ancap", "Anarchokapitalismus", "Anarcho-capitalism", ancap_sections),
-                ("anag", "Anarchoagorismus", "Anarcho-agorism", anag_sections),
-            ]
-            for slug, bcs, ben, sections in book_defs:
-                for order, s in enumerate(sections):
+            if has_books:
+                print("Loading full books...", flush=True)
+                book_defs = [
+                    ("ancap", "Anarchokapitalismus", "Anarcho-capitalism", ancap_sections),
+                    ("anag", "Anarchoagorismus", "Anarcho-agorism", anag_sections),
+                ]
+                for slug, bcs, ben, sections in book_defs:
+                    for order, s in enumerate(sections):
+                        cur.execute(
+                            """
+                            INSERT INTO book_sections (
+                                book_slug, book_title_cs, book_title_en, section_order,
+                                title_cs, title_en, subtitle_cs, subtitle_en, text_cs, text_en
+                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+                            """,
+                            (
+                                slug, bcs, ben, order,
+                                str(s.get("title_cs", "") or ""),
+                                str(s.get("title_en", "") or ""),
+                                str(s.get("subtitle_cs", "") or ""),
+                                str(s.get("subtitle_en", "") or ""),
+                                str(s.get("text_cs", "") or ""),
+                                str(s.get("text_en", "") or ""),
+                            ),
+                        )
+            else:
+                print("Preserving existing book_sections table (texts/ not found).", flush=True)
+
+            if has_arts:
+                art_count = 0
+                for a in arts_all:
+                    url = str(a.get("url", "") or "").strip()
+                    tcs = str(a.get("title_cs", "") or "").strip()
+                    if not url or not tcs:
+                        continue
                     cur.execute(
                         """
-                        INSERT INTO book_sections (
-                            book_slug, book_title_cs, book_title_en, section_order,
-                            title_cs, title_en, subtitle_cs, subtitle_en, text_cs, text_en
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+                        INSERT INTO articles (url, title_cs, title_en, date, legit)
+                        VALUES (%s, %s, %s, %s, %s);
                         """,
                         (
-                            slug, bcs, ben, order,
-                            str(s.get("title_cs", "") or ""),
-                            str(s.get("title_en", "") or ""),
-                            str(s.get("subtitle_cs", "") or ""),
-                            str(s.get("subtitle_en", "") or ""),
-                            str(s.get("text_cs", "") or ""),
-                            str(s.get("text_en", "") or ""),
+                            url,
+                            tcs,
+                            str(a.get("title_en", "") or tcs),
+                            str(a.get("date", "") or ""),
+                            bool(a.get("legit", False)),
                         ),
                     )
-            print(
-                f"Loaded {len(ancap_sections)} ancap + {len(anag_sections)} anag sections.",
-                flush=True,
-            )
+                    art_count += 1
+                print(f"Loaded {art_count:,} articles.", flush=True)
+            else:
+                print("Preserving existing articles table (texts/ not found).", flush=True)
 
-            print("Loading articles index...", flush=True)
-            art_count = 0
-            for a in arts_all:
-                url = str(a.get("url", "") or "").strip()
-                tcs = str(a.get("title_cs", "") or "").strip()
-                if not url or not tcs:
-                    continue
-                cur.execute(
-                    """
-                    INSERT INTO articles (url, title_cs, title_en, date, legit)
-                    VALUES (%s, %s, %s, %s, %s);
-                    """,
-                    (
-                        url,
-                        tcs,
-                        str(a.get("title_en", "") or tcs),
-                        str(a.get("date", "") or ""),
-                        bool(a.get("legit", False)),
-                    ),
-                )
-                art_count += 1
-            print(f"Loaded {art_count:,} articles.", flush=True)
-
-            print("Creating indexes (B-tree + pgvector HNSW float32 inner product)...", flush=True)
+            print("Creating B-tree + single CS halfvec HNSW index...", flush=True)
             t_idx = time.perf_counter()
+            cur.execute("SET maintenance_work_mem = '1GB';")
             cur.execute("CREATE INDEX idx_chunks_category ON chunks (category);")
-            cur.execute("CREATE INDEX idx_chunks_type ON chunks (type);")
-            cur.execute("CREATE INDEX idx_chunks_src ON chunks (src);")
-            cur.execute("CREATE INDEX idx_book_sections_lookup ON book_sections (book_slug, title_cs, subtitle_cs);")
-            cur.execute("CREATE INDEX idx_articles_date ON articles (date DESC);")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_book_sections_lookup ON book_sections (book_slug, title_cs, subtitle_cs);")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_articles_date ON articles (date DESC);")
             cur.execute(
                 """
-                CREATE INDEX idx_chunks_gemma_hnsw
-                ON chunks USING hnsw (embeddinggemma_2 vector_ip_ops)
+                CREATE INDEX idx_chunks_emb_hnsw
+                ON chunks USING hnsw (embedding halfvec_ip_ops)
                 WITH (m = 16, ef_construction = 64);
                 """
             )
@@ -290,9 +374,10 @@ def main() -> None:
             meta_payload = {
                 "models": {
                     "embeddinggemma_2": {
-                        "column": "embeddinggemma_2",
+                        "column": "embedding",
+                        "lang": "cs",
                         "dim": dim,
-                        "pca_var": pca_basis["var"],
+                        "pca_var": basis_cs["var"],
                     }
                 },
                 "row_count": n,
@@ -304,7 +389,7 @@ def main() -> None:
             )
             cur.execute(
                 "INSERT INTO db_meta (key, value) VALUES ('pca_basis', %s::jsonb);",
-                (json.dumps({"embeddinggemma_2": pca_basis}),),
+                (json.dumps({"cs": basis_cs}),),
             )
             cur.execute("ANALYZE chunks;")
             cur.execute("ANALYZE book_sections;")

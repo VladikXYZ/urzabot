@@ -8,3 +8,5 @@ maintenance_status.txt
 *.sh
 *.service
 maintenance_server.py
+real_chunks/
+old_chunks/

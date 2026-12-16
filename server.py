@@ -10,16 +10,22 @@ Default ports:
 """
 
 import argparse
+import atexit
 import collections
+import gzip
 import json
 import math
 import os
+import queue
 import re
+import signal
+import subprocess
 import sys
 import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,16 +36,29 @@ import numpy as np
 from psycopg_pool import ConnectionPool
 
 ROOT_DIR = Path(__file__).resolve().parent
+MODELS_DIR = ROOT_DIR / "models"
 INDEX_HTML = ROOT_DIR / "index.html"
+ASSETS_DIR = ROOT_DIR / "assets"
+ASSET_MIME_TYPES = {
+    ".gif": "image/gif",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+}
 
 GEMMA_URL = os.environ.get("GEMMA_URL", "http://127.0.0.1:8081").rstrip("/")
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen").strip()
-GEMINI_BASE_URL = os.environ.get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
-LLM_URL = GEMINI_BASE_URL
-LLM_NAME = os.environ.get("LLM_NAME", GEMINI_MODEL)
-FILTER_URL = os.environ.get("FILTER_URL", "http://127.0.0.1:8083").rstrip("/")
-FILTER_NAME = os.environ.get("FILTER_NAME", "Jina-Reranker-v2-Q8")
+LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:8082").rstrip("/")
+LLM_MANAGED = os.environ.get("LLM_MANAGED", "1") != "0"
+LLM_NAME = os.environ.get("LLM_NAME", "Gemma-4-E4B-it-qat")
+FILTER_URL = os.environ.get("FILTER_URL", "http://127.0.0.1:8084").rstrip("/")
+FILTER_NAME = os.environ.get("FILTER_NAME", "mmBERT-small-Q8")
+FILTER2_URL = os.environ.get("FILTER2_URL", "http://127.0.0.1:8084").rstrip("/")
+FILTER2_NAME = os.environ.get("FILTER2_NAME", "mmBERT-small-Q8")
+RERANKERS = {
+    "mmbert": {"url": FILTER2_URL, "name": FILTER2_NAME},
+}
 FILTER_THRESHOLD = float(os.environ.get("FILTER_THRESHOLD", "0.10"))
 FILTER_TOP1_RATIO = float(os.environ.get("FILTER_TOP1_RATIO", "0.40"))
 
@@ -49,7 +68,7 @@ MODEL_CFG = {
     "dim": 768,
     "pca_x": "pca_gemma_x",
     "pca_y": "pca_gemma_y",
-    "label": "EmbeddingGemma 2 Q4 (768d)",
+    "label": "EmbeddingGemma 2 Q8 (768d)",
     "default_prefix": "task: search result | query: ",
 }
 
@@ -59,12 +78,60 @@ METRICS = {
     "ip": {"op": "<#>", "label": "Inner Product"},
 }
 
-VALID_CATEGORIES = ("ancap", "anag", "article")
+VALID_CATEGORIES = ("ancap", "anag", "article", "yt")
 
 POOL: ConnectionPool | None = None
-MAP_CACHE: dict | None = None
+MAP_BIN_RAW: bytes | None = None
+MAP_BIN_GZ: bytes | None = None
+MAP_TITLES_RAW: bytes | None = None
+MAP_TITLES_GZ: bytes | None = None
+MAP_POINT_COUNT: int = 0
+PAYLOAD_FD: int | None = None
+PAYLOAD_OFFSETS: np.ndarray | None = None
 BOOKS_TOC_CACHE: dict | None = None
-PCA_BASIS: dict | None = None
+PCA_BASIS: dict[str, dict] = {}
+REAL_DIR = ROOT_DIR / "real_chunks"
+
+
+def load_binary_stores() -> None:
+    global PAYLOAD_FD, PAYLOAD_OFFSETS, MAP_BIN_RAW, MAP_BIN_GZ, MAP_TITLES_RAW, MAP_TITLES_GZ, MAP_POINT_COUNT
+    payload_path = REAL_DIR / "payloads.bin"
+    idx_path = REAL_DIR / "payloads_idx.npy"
+    map_path = REAL_DIR / "map_points.bin"
+    titles_path = REAL_DIR / "map_titles.json"
+    if PAYLOAD_FD is not None:
+        try:
+            os.close(PAYLOAD_FD)
+        except OSError:
+            pass
+        PAYLOAD_FD = None
+    if payload_path.is_file() and idx_path.is_file():
+        PAYLOAD_FD = os.open(str(payload_path), os.O_RDONLY)
+        PAYLOAD_OFFSETS = np.load(idx_path)
+    if map_path.is_file():
+        raw = map_path.read_bytes()
+        MAP_BIN_RAW = raw
+        MAP_BIN_GZ = gzip.compress(raw, compresslevel=6)
+        MAP_POINT_COUNT = len(raw) // 16
+    if titles_path.is_file():
+        traw = titles_path.read_bytes()
+        MAP_TITLES_RAW = traw
+        MAP_TITLES_GZ = gzip.compress(traw, compresslevel=6)
+
+
+def get_chunk_payload(cid: int) -> dict | None:
+    if PAYLOAD_FD is None or PAYLOAD_OFFSETS is None:
+        return None
+    if cid < 0 or cid >= len(PAYLOAD_OFFSETS):
+        return None
+    off = int(PAYLOAD_OFFSETS[cid, 0])
+    length = int(PAYLOAD_OFFSETS[cid, 1])
+    raw = os.pread(PAYLOAD_FD, length, off)
+    return json.loads(raw.decode("utf-8"))
+
+
+def norm_lang(lang: str | None) -> str:
+    return "en" if str(lang or "").strip().lower() == "en" else "cs"
 
 # Public traffic protection: per-IP sliding-window rate limiter + LLM concurrency guard
 RATE_LOCK = threading.Lock()
@@ -76,6 +143,7 @@ RATE_LIMITS = {
 
 LLM_QUEUE_LOCK = threading.Lock()
 LLM_EXEC_LOCK = threading.Lock()
+RERANK_LOCK = threading.Lock()
 LLM_INFLIGHT = 0
 MAX_LLM_INFLIGHT = 4
 
@@ -119,6 +187,183 @@ def llm_slot():
             LLM_INFLIGHT -= 1
 
 
+@contextmanager
+def rag_admission():
+    """Admit up to MAX_LLM_INFLIGHT concurrent RAG requests without blocking GPU rerank behind CPU LLM."""
+    global LLM_INFLIGHT
+    with LLM_QUEUE_LOCK:
+        if LLM_INFLIGHT >= MAX_LLM_INFLIGHT:
+            raise RateLimitError("AI is busy answering other requests — please try again in a few seconds.")
+        LLM_INFLIGHT += 1
+    try:
+        yield
+    finally:
+        with LLM_QUEUE_LOCK:
+            LLM_INFLIGHT -= 1
+
+
+def prewarm_llm_prefix(is_cs: bool, result: dict | None = None) -> None:
+    """Overlap GPU reranking with CPU system-prompt KV prefill when the LLM slot is idle."""
+    if not LLM_EXEC_LOCK.acquire(blocking=False):
+        return
+    t0 = time.perf_counter()
+    try:
+        sys_prompt = SYSTEM_PROMPT_CS if is_cs else SYSTEM_PROMPT_EN
+        body = json.dumps(
+            {
+                "messages": [{"role": "system", "content": sys_prompt}],
+                "max_tokens": 1,
+                "temperature": 0.0,
+                "cache_prompt": True,
+                "id_slot": 0,
+                "chat_template_kwargs": {"enable_thinking": False},
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            f"{LLM_URL}/v1/chat/completions",
+            data=body,
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            resp.read()
+        if result is not None:
+            result["ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+    except Exception:
+        pass
+    finally:
+        LLM_EXEC_LOCK.release()
+
+
+class PipelinedPrefiller:
+    """Incrementally prefill passing chunks on CPU while GPU reranking runs (single-turn & multi-turn)."""
+
+    def __init__(self, is_cs: bool, max_keep: int, history: list[dict] | None = None) -> None:
+        self.is_cs = is_cs
+        self.max_keep = max_keep
+        self._q: queue.Queue[dict | None] = queue.Queue()
+        self.prefilled: list[dict] = []
+        self.total_ms = 0.0
+        self._active_t0: float | None = None
+        self._stop = False
+        self._thread: threading.Thread | None = None
+
+        self._history_msgs: list[dict] = []
+        self._seen_ids: set[int] = set()
+        if history:
+            clean_hist: list[dict] = []
+            for m in history:
+                if not isinstance(m, dict):
+                    continue
+                role = m.get("role")
+                content = str(m.get("content") or "").strip()
+                if role in ("user", "assistant") and content:
+                    cids = [
+                        int(x)
+                        for x in (m.get("chunk_ids") or [])
+                        if isinstance(x, int) or (isinstance(x, str) and x.isdigit())
+                    ]
+                    clean_hist.append({"role": role, "content": content, "chunk_ids": cids})
+            window = clean_hist[-CHAT_MAX_PRIOR_MESSAGES:]
+            for m in window:
+                self._seen_ids.update(m["chunk_ids"])
+                self._history_msgs.append({"role": m["role"], "content": m["content"]})
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def push(self, chunk: dict) -> None:
+        if self._stop or len(self.prefilled) >= self.max_keep:
+            return
+        cid = chunk.get("id")
+        if cid is not None and int(cid) in self._seen_ids:
+            return
+        self._q.put(chunk)
+
+    def stop(self) -> float:
+        """Signal the worker not to start any further prefills and return CPU time overlapped so far."""
+        self._stop = True
+        self._q.put(None)
+        saved = self.total_ms
+        t_act = self._active_t0
+        if t_act is not None:
+            saved += (time.perf_counter() - t_act) * 1000.0
+        return saved
+
+    def _prefill_messages(self, messages: list[dict]) -> None:
+        t0 = time.perf_counter()
+        self._active_t0 = t0
+        try:
+            body = json.dumps(
+                {
+                    "messages": messages,
+                    "max_tokens": 1,
+                    "temperature": 0.0,
+                    "cache_prompt": True,
+                    "id_slot": 0,
+                    "chat_template_kwargs": {"enable_thinking": False},
+                }
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                f"{LLM_URL}/v1/chat/completions",
+                data=body,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                resp.read()
+        finally:
+            self.total_ms += (time.perf_counter() - t0) * 1000.0
+            self._active_t0 = None
+
+    def _run(self) -> None:
+        if not LLM_EXEC_LOCK.acquire(blocking=False):
+            return
+        try:
+            sys_prompt = SYSTEM_PROMPT_CS if self.is_cs else SYSTEM_PROMPT_EN
+            has_hist = bool(self._history_msgs)
+            if has_hist:
+                label_word = "Nový úryvek" if self.is_cs else "New excerpt"
+                intro = (
+                    "Nové relevantní úryvky (dříve použité zůstávají v historii):\n\n"
+                    if self.is_cs
+                    else "New relevant excerpts (previously used ones remain in conversation history):\n\n"
+                )
+            else:
+                label_word = "Úryvek" if self.is_cs else "Excerpt"
+                intro = "Vybrané relevantní úryvky:\n\n" if self.is_cs else "Selected relevant excerpts:\n\n"
+                if not self._stop:
+                    self._prefill_messages([{"role": "system", "content": sys_prompt}])
+
+            base_msgs = [{"role": "system", "content": sys_prompt}, *self._history_msgs]
+
+            while not self._stop:
+                item = self._q.get()
+                if item is None or self._stop:
+                    break
+                batch = [item]
+                while True:
+                    try:
+                        nxt = self._q.get_nowait()
+                    except queue.Empty:
+                        break
+                    if nxt is None:
+                        self._stop = True
+                        break
+                    batch.append(nxt)
+                if self._stop:
+                    break
+                for c in batch:
+                    if len(self.prefilled) < self.max_keep:
+                        self.prefilled.append(c)
+                if self.prefilled:
+                    blob = _format_excerpts_blob(self.prefilled, self.is_cs, label_word, merge=False)
+                    self._prefill_messages([*base_msgs, {"role": "user", "content": f"{intro}{blob}"}])
+        except Exception:
+            pass
+        finally:
+            LLM_EXEC_LOCK.release()
+
+
 def parse_pgvector(val: str) -> np.ndarray:
     return np.fromstring(val.strip("[]"), sep=",", dtype=np.float32)
 
@@ -133,30 +378,39 @@ def load_pca_basis() -> None:
     with POOL.connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT value FROM db_meta WHERE key = 'pca_basis';")
         row = cur.fetchone()
-        if row and row[0] and "embeddinggemma_2" in row[0]:
-            b = row[0]["embeddinggemma_2"]
-            PCA_BASIS = {
-                "mean": np.asarray(b["mean"], dtype=np.float64),
-                "pc1": np.asarray(b["pc1"], dtype=np.float64),
-                "pc2": np.asarray(b["pc2"], dtype=np.float64),
-                "min_x": float(b["min_x"]),
-                "max_x": float(b["max_x"]),
-                "min_y": float(b["min_y"]),
-                "max_y": float(b["max_y"]),
-                "var": b.get("var", [0.0, 0.0]),
-            }
+        if not row or not row[0]:
+            return
+        raw = row[0]
+        parsed: dict[str, dict] = {}
+        for lg in ("cs", "en"):
+            b = raw.get(lg) or raw.get("embeddinggemma_2")
+            if b:
+                parsed[lg] = {
+                    "mean": np.asarray(b["mean"], dtype=np.float64),
+                    "pc1": np.asarray(b["pc1"], dtype=np.float64),
+                    "pc2": np.asarray(b["pc2"], dtype=np.float64),
+                    "min_x": float(b["min_x"]),
+                    "max_x": float(b["max_x"]),
+                    "min_y": float(b["min_y"]),
+                    "max_y": float(b["max_y"]),
+                    "var": b.get("var", [0.0, 0.0]),
+                }
+        PCA_BASIS = parsed
 
 
-def project_vector_2d(vec: np.ndarray) -> list[float] | None:
+def project_vector_2d(vec: np.ndarray, lang: str = "cs") -> list[float] | None:
     if not PCA_BASIS:
         return None
-    xc = vec.astype(np.float64) - PCA_BASIS["mean"]
-    px = float(np.dot(xc, PCA_BASIS["pc1"]))
-    py = float(np.dot(xc, PCA_BASIS["pc2"]))
-    span_x = (PCA_BASIS["max_x"] - PCA_BASIS["min_x"]) or 1.0
-    span_y = (PCA_BASIS["max_y"] - PCA_BASIS["min_y"]) or 1.0
-    nx = max(-1.35, min(1.35, 2.0 * (px - PCA_BASIS["min_x"]) / span_x - 1.0))
-    ny = max(-1.35, min(1.35, 2.0 * (py - PCA_BASIS["min_y"]) / span_y - 1.0))
+    basis = PCA_BASIS if "mean" in PCA_BASIS else PCA_BASIS.get(norm_lang(lang))
+    if not basis:
+        return None
+    xc = vec.astype(np.float64) - basis["mean"]
+    px = float(np.dot(xc, basis["pc1"]))
+    py = float(np.dot(xc, basis["pc2"]))
+    span_x = (basis["max_x"] - basis["min_x"]) or 1.0
+    span_y = (basis["max_y"] - basis["min_y"]) or 1.0
+    nx = max(-1.35, min(1.35, 2.0 * (px - basis["min_x"]) / span_x - 1.0))
+    ny = max(-1.35, min(1.35, 2.0 * (py - basis["min_y"]) / span_y - 1.0))
     return [round(nx, 4), round(ny, 4)]
 
 
@@ -168,157 +422,164 @@ def check_llama_health(base_url: str) -> bool:
         return False
 
 
-_GEMINI_HEALTH_LOCK = threading.Lock()
-_GEMINI_HEALTH_CACHE: tuple[float, bool] = (0.0, False)
+LLM_PROC: subprocess.Popen | None = None
+LLM_PROC_LOCK = threading.Lock()
+ACTIVE_LLM_CFG: dict = {
+    "model": os.environ.get("LLM_MODEL_FILE", "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf"),
+    "mtp": False,
+    "mtp_n": 3,
+    "switching": False,
+}
 
 
-def check_gemini_health() -> bool:
-    global _GEMINI_HEALTH_CACHE
-    if not GEMINI_API_KEY:
-        return False
-    now = time.monotonic()
-    with _GEMINI_HEALTH_LOCK:
-        ts, ok = _GEMINI_HEALTH_CACHE
-        if (now - ts) < 60.0:
-            return ok
-    req = urllib.request.Request(
-        f"{GEMINI_BASE_URL}/models?pageSize=1",
-        headers={"x-goog-api-key": GEMINI_API_KEY},
-    )
-    ok = False
+def _mtp_draft_for(model_file: str) -> str | None:
+    low = model_file.lower()
+    if "gemma-4-e2b" in low and (MODELS_DIR / "mtp-gemma-4-E2B-it.gguf").exists():
+        return "mtp-gemma-4-E2B-it.gguf"
+    if "gemma-4-e4b" in low and (MODELS_DIR / "mtp-gemma-4-E4B-it.gguf").exists():
+        return "mtp-gemma-4-E4B-it.gguf"
+    return None
+
+
+def list_chat_models() -> list[dict]:
+    if not MODELS_DIR.is_dir():
+        return []
+    models: list[dict] = []
+    for p in sorted(MODELS_DIR.glob("*.gguf"), key=lambda x: x.name.lower()):
+        low = p.name.lower()
+        if not low.startswith("gemma-"):
+            continue
+        models.append(
+            {
+                "id": p.name,
+                "label": p.name.removesuffix(".gguf"),
+                "size_gb": round(p.stat().st_size / 1e9, 2),
+                "mtp_draft": None,
+            }
+        )
+    return models
+
+
+def stop_managed_llm() -> None:
+    global LLM_PROC
+    with LLM_PROC_LOCK:
+        proc = LLM_PROC
+        LLM_PROC = None
+    if proc is not None and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def start_managed_llm(model_file: str, mtp: bool = False, mtp_n: int = 3) -> dict:
+    global LLM_PROC, LLM_NAME
+    available = {m["id"]: m for m in list_chat_models()}
+    if model_file not in available:
+        raise ValueError(f"Unknown model: {model_file}")
+    if mtp_n not in (2, 3, 4):
+        raise ValueError("mtp_n must be 2, 3, or 4")
+    mtp_draft = available[model_file]["mtp_draft"]
+    if mtp and not mtp_draft:
+        raise ValueError(f"MTP is not available for {model_file}")
+
+    parsed = urlparse(LLM_URL)
+    llm_host = parsed.hostname or "127.0.0.1"
+    llm_port = parsed.port or 8082
+
+    cmd = [
+        "llama-server",
+        "-m", str(MODELS_DIR / model_file),
+        "--host", llm_host,
+        "--port", str(llm_port),
+        "--device", "none",
+        "-ngl", "0",
+        "-t", "2",
+        "--ctx-size", "6144",
+        "-ub", "512",
+        "-np", "1",
+        "-fa", "on",
+        "--jinja",
+        "--seed", "42",
+        "--reasoning-budget", "0",
+        "--no-webui",
+        "-lv", "1",
+    ]
+    if mtp and mtp_draft:
+        cmd.extend(
+            [
+                "--model-draft", str(MODELS_DIR / mtp_draft),
+                "--spec-type", "draft-mtp",
+                "--spec-draft-n-max", str(mtp_n),
+                "--spec-draft-device", "none",
+                "-ngld", "0",
+            ]
+        )
+
+    ACTIVE_LLM_CFG["switching"] = True
     try:
-        with urllib.request.urlopen(req, timeout=2.5) as resp:
-            ok = resp.status == 200
-    except Exception:
-        ok = False
-    with _GEMINI_HEALTH_LOCK:
-        _GEMINI_HEALTH_CACHE = (now, ok)
-    return ok
+        with LLM_EXEC_LOCK:
+            stop_managed_llm()
+            print(f"[llm] Starting {model_file} (mtp={mtp}, n={mtp_n}) on {llm_host}:{llm_port}...", flush=True)
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            with LLM_PROC_LOCK:
+                LLM_PROC = proc
+
+            ready = False
+            for _ in range(60):
+                if proc.poll() is not None:
+                    raise RuntimeError(f"llama-server exited early with code {proc.returncode}")
+                if check_llama_health(LLM_URL):
+                    ready = True
+                    break
+                time.sleep(1.0)
+            if not ready:
+                stop_managed_llm()
+                raise RuntimeError("Timed out waiting for llama-server /health")
+
+            short = model_file.removesuffix(".gguf")
+            LLM_NAME = f"{short} [MTP n={mtp_n}]" if mtp else short
+            ACTIVE_LLM_CFG.update({"model": model_file, "mtp": mtp, "mtp_n": mtp_n})
+            return dict(ACTIVE_LLM_CFG)
+    finally:
+        ACTIVE_LLM_CFG["switching"] = False
 
 
 def get_backends_status() -> dict:
+    rerankers_status = {
+        k: {"online": check_llama_health(v["url"]), "url": v["url"], "name": v["name"]}
+        for k, v in RERANKERS.items()
+    }
+    any_reranker = any(v["online"] for v in rerankers_status.values())
     return {
         "embeddinggemma_2": {"online": check_llama_health(GEMMA_URL), "url": GEMMA_URL},
-        "filter": {"online": check_llama_health(FILTER_URL), "url": FILTER_URL, "name": FILTER_NAME},
-        "llm": {"online": check_gemini_health(), "url": GEMINI_BASE_URL, "name": LLM_NAME},
-    }
-
-
-def build_gemini_payload(
-    messages: list[dict],
-    max_tokens: int,
-    temperature: float,
-    top_p: float | None = None,
-    stream: bool = False,
-) -> bytes:
-    """Convert OpenAI-style chat messages to a Gemini Interactions API JSON payload."""
-    system_parts: list[str] = []
-    turns: list[dict[str, str]] = []
-    for msg in messages:
-        role = msg.get("role", "user")
-        text = str(msg.get("content", ""))
-        if not text:
-            continue
-        if role == "system":
-            system_parts.append(text)
-        else:
-            gemini_role = "model" if role == "assistant" else "user"
-            turns.append({"role": gemini_role, "content": text})
-
-    gen_cfg: dict = {
-        "max_output_tokens": max_tokens,
-        "temperature": temperature,
-        "thinking_level": os.environ.get("GEMINI_THINKING_LEVEL", "low"),
-    }
-    if top_p is not None:
-        gen_cfg["top_p"] = top_p
-
-    payload: dict = {
-        "model": GEMINI_MODEL,
-        "input": turns[0]["content"] if len(turns) == 1 and turns[0]["role"] == "user" else turns,
-        "generation_config": gen_cfg,
-    }
-    if system_parts:
-        payload["system_instruction"] = "\n\n".join(system_parts)
-    if stream:
-        payload["stream"] = True
-    return json.dumps(payload).encode("utf-8")
-
-
-def extract_gemini_text(payload: dict) -> str:
-    """Extract text outputs from a Gemini Interactions API response."""
-    outputs = payload.get("outputs") or []
-    parts = [
-        str(item.get("text", ""))
-        for item in outputs
-        if isinstance(item, dict) and item.get("type") == "text" and item.get("text")
-    ]
-    if parts:
-        return "".join(parts)
-    for step in payload.get("steps") or []:
-        if isinstance(step, dict) and step.get("type") == "model_output":
-            for c in step.get("content") or []:
-                if isinstance(c, dict) and c.get("type") == "text" and c.get("text"):
-                    parts.append(str(c["text"]))
-    return "".join(parts)
-
-
-def extract_gemini_stream_text(event_obj: dict) -> str:
-    """Extract incremental text delta from a Gemini Interactions API SSE event."""
-    if event_obj.get("event_type") not in ("content.delta", "step.delta"):
-        return ""
-    delta = event_obj.get("delta") or {}
-    if not isinstance(delta, dict):
-        return ""
-    dtype = delta.get("type")
-    if dtype in ("thought", "thought_summary"):
-        return ""
-    if dtype == "text" and delta.get("text"):
-        return str(delta["text"])
-    content = delta.get("content")
-    if isinstance(content, dict) and content.get("type") == "text" and content.get("text"):
-        return str(content["text"])
-    if delta.get("text"):
-        return str(delta["text"])
-    return ""
-
-
-def gemini_request(body: bytes) -> urllib.request.Request:
-    if not GEMINI_API_KEY:
-        raise RuntimeError("GEMINI_API_KEY is not configured on the server.")
-    return urllib.request.Request(
-        f"{GEMINI_BASE_URL}/interactions",
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": GEMINI_API_KEY,
+        "filter": {"online": any_reranker, "url": FILTER_URL, "name": FILTER_NAME},
+        "rerankers": rerankers_status,
+        "llm": {
+            "online": check_llama_health(LLM_URL),
+            "url": LLM_URL,
+            "name": LLM_NAME,
+            "config": dict(ACTIVE_LLM_CFG),
         },
-    )
+    }
 
 
-def call_gemini(
-    messages: list[dict],
-    max_tokens: int,
-    temperature: float,
-    top_p: float | None = None,
-    timeout: int = 180,
-) -> str:
-    body = build_gemini_payload(messages, max_tokens=max_tokens, temperature=temperature, top_p=top_p, stream=False)
-    req = gemini_request(body=body)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            out = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", errors="replace")[:300]
-        raise RuntimeError(f"Gemini API HTTP {e.code} ({GEMINI_MODEL}): {detail}") from e
-    except Exception as e:
-        raise RuntimeError(f"Gemini API error ({GEMINI_MODEL}): {e}") from e
-    return extract_gemini_text(out)
+_EMBED_CACHE_LOCK = threading.Lock()
+_EMBED_CACHE: collections.OrderedDict[str, np.ndarray] = collections.OrderedDict()
+_EMBED_CACHE_MAX = 128
 
 
 def embed_with_llama(text: str, prefix: str | None = None) -> tuple[np.ndarray, float]:
     effective_prefix = MODEL_CFG["default_prefix"] if prefix is None else prefix
     prompt_text = f"{effective_prefix}{text}" if effective_prefix else text
+
+    with _EMBED_CACHE_LOCK:
+        cached = _EMBED_CACHE.get(prompt_text)
+        if cached is not None:
+            _EMBED_CACHE.move_to_end(prompt_text)
+            return cached, 0.0
 
     payload = json.dumps({"input": prompt_text}).encode("utf-8")
     req = urllib.request.Request(
@@ -353,6 +614,13 @@ def embed_with_llama(text: str, prefix: str | None = None) -> tuple[np.ndarray, 
     norm = float(np.linalg.norm(vec64))
     if norm > 1e-12:
         vec = (vec64 / norm).astype(np.float32)
+
+    with _EMBED_CACHE_LOCK:
+        _EMBED_CACHE[prompt_text] = vec
+        _EMBED_CACHE.move_to_end(prompt_text)
+        while len(_EMBED_CACHE) > _EMBED_CACHE_MAX:
+            _EMBED_CACHE.popitem(last=False)
+
     return vec, embed_ms
 
 
@@ -418,6 +686,9 @@ def merge_consecutive_chunks(selected: list[dict]) -> list[dict]:
         first["text_cs"] = "\n\n".join(str(x.get("text_cs") or "").strip() for x in run if str(x.get("text_cs") or "").strip())
         first["text_en"] = "\n\n".join(str(x.get("text_en") or "").strip() for x in run if str(x.get("text_en") or "").strip())
         first["merged_count"] = len(run)
+        scores = [float(x["filter_score"]) for x in run if x.get("filter_score") is not None]
+        if scores:
+            first["filter_score"] = max(scores)
         merged.append(first)
     return merged
 
@@ -484,7 +755,7 @@ def filter_chunks_with_llm(
     for idx, c in enumerate(candidates, start=1):
         header = format_chunk_metadata(c, is_cs)
         txt = str((c.get("text_cs") if is_cs else c.get("text_en")) or c.get("text_cs") or "").strip()
-        preview = " ".join(txt.split())[:280]
+        preview = " ".join(txt.split())[:420]
         lines.append(f"[{idx}] {header}: {preview}")
     cand_blob = "\n".join(lines)
 
@@ -505,9 +776,25 @@ def filter_chunks_with_llm(
         },
     ]
 
+    req_body = json.dumps(
+        {
+            "messages": filter_messages,
+            "max_tokens": 36,
+            "temperature": 0.0,
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        f"{LLM_URL}/v1/chat/completions",
+        data=req_body,
+        headers={"Content-Type": "application/json"},
+    )
+
     t0 = time.perf_counter()
     try:
-        raw = call_gemini(filter_messages, max_tokens=36, temperature=0.0, timeout=90).strip()
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            out = json.loads(resp.read().decode("utf-8"))
+        raw = str(out["choices"][0]["message"].get("content", "")).strip()
     except Exception:
         return candidates[:max_keep], round((time.perf_counter() - t0) * 1000.0, 1), len(candidates)
     filter_ms = round((time.perf_counter() - t0) * 1000.0, 1)
@@ -617,44 +904,94 @@ def filter_chunks_with_reranker(
     lang: str = "cs",
     threshold: float = FILTER_THRESHOLD,
     top1_ratio: float = FILTER_TOP1_RATIO,
+    reranker_key: str = "mmbert",
+    progress_cb=None,
+    on_pass_cb=None,
 ) -> tuple[list[dict], float, int, dict[str, float], str]:
-    """Batch-score all candidate chunks using Jina-Reranker-v2-multilingual Q8 via /v1/rerank (with LLM fallback)."""
+    """Batch-score all candidate chunks using the selected reranker via /v1/rerank (with LLM fallback)."""
     candidates = list(chunks)
+    cfg = RERANKERS.get(reranker_key, RERANKERS["mmbert"])
+    rerank_url = cfg["url"]
+    rerank_name = cfg["name"]
     if len(candidates) <= 1:
         scores = {str(c.get("id", 0)): 1.0 for c in candidates}
-        return candidates, 0.0, len(candidates), scores, FILTER_NAME
+        return candidates, 0.0, len(candidates), scores, rerank_name
 
     is_cs = lang == "cs" or (lang != "en" and looks_czech(query))
     rerank_query = normalize_rerank_query(query)
     passages = []
     for c in candidates:
         txt = str((c.get("text_cs") if is_cs else c.get("text_en")) or c.get("text_cs") or "").strip()
-        passages.append(" ".join(txt.split())[:2200])
+        passages.append(" ".join(txt.split())[:6000])
 
-    req_body = json.dumps({"query": rerank_query, "documents": passages}).encode("utf-8")
-    req = urllib.request.Request(
-        f"{FILTER_URL}/v1/rerank",
-        data=req_body,
-        headers={"Content-Type": "application/json"},
-    )
     t0 = time.perf_counter()
+    raw_scores = [0.0] * len(candidates)
+
+    def _score_batch(docs: list[str]) -> list[tuple[int, float]]:
+        def _do(d_list: list[str]) -> dict:
+            req_body = json.dumps({"query": rerank_query, "documents": d_list}).encode("utf-8")
+            req = urllib.request.Request(
+                f"{rerank_url}/v1/rerank",
+                data=req_body,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        out = None
+        for limit in (None, 5200, 4400, 3600, 2600, 1600):
+            attempt_docs = docs if limit is None else [d[:limit] for d in docs]
+            try:
+                out = _do(attempt_docs)
+                break
+            except urllib.error.HTTPError as he:
+                if he.code in (400, 500) and limit != 1600:
+                    continue
+                raise
+        assert out is not None
+        parsed = []
+        for item in out.get("results", []):
+            sc = float(item["relevance_score"])
+            if sc < 0.0 or sc > 1.0:
+                sc = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, sc))))
+            parsed.append((int(item["index"]), sc))
+        return parsed
+
+    passed_order: list[dict] = []
+    best_so_far = 0.0
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            out = json.loads(resp.read().decode("utf-8"))
+        if progress_cb is not None:
+            with ThreadPoolExecutor(max_workers=len(passages)) as pool:
+                fut_to_idx = {pool.submit(_score_batch, [doc]): i for i, doc in enumerate(passages)}
+                done_n = 0
+                for fut in as_completed(fut_to_idx):
+                    i = fut_to_idx[fut]
+                    for _, sc in fut.result():
+                        raw_scores[i] = sc
+                    sc_i = raw_scores[i]
+                    if sc_i > best_so_far:
+                        best_so_far = sc_i
+                    if (
+                        on_pass_cb is not None
+                        and sc_i >= max(threshold, best_so_far * top1_ratio)
+                        and (max_keep is None or len(passed_order) < max_keep)
+                    ):
+                        c_copy = dict(candidates[i])
+                        c_copy["filter_score"] = round(sc_i, 4)
+                        passed_order.append(c_copy)
+                        on_pass_cb(c_copy)
+                    done_n += 1
+                    progress_cb(done_n, len(passages))
+        else:
+            for local_idx, sc in _score_batch(passages):
+                if 0 <= local_idx < len(raw_scores):
+                    raw_scores[local_idx] = sc
     except Exception as e:
-        print(f"[filter] Reranker unavailable ({e}), falling back to {LLM_NAME}", file=sys.stderr, flush=True)
+        print(f"[filter] Reranker {rerank_name} unavailable ({e}), falling back to {LLM_NAME}", file=sys.stderr, flush=True)
         kept_fb, fb_ms, cand_n = filter_chunks_with_llm(query, chunks, max_keep=max_keep or 5, lang=lang)
         return kept_fb, fb_ms, cand_n, {}, LLM_NAME
 
     filter_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-    raw_scores = [0.0] * len(candidates)
-    for item in out.get("results", []):
-        idx = int(item["index"])
-        sc = float(item["relevance_score"])
-        if sc < 0.0 or sc > 1.0:
-            sc = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, sc))))
-        if 0 <= idx < len(candidates):
-            raw_scores[idx] = sc
 
     top1 = max(raw_scores) if raw_scores else 0.0
     eff_threshold = max(threshold, top1 * top1_ratio)
@@ -667,6 +1004,9 @@ def filter_chunks_with_reranker(
         scores_by_id[cid_key] = score_r
         scored.append((idx, sc, c))
 
+    if on_pass_cb is not None and progress_cb is not None:
+        return passed_order, filter_ms, len(candidates), scores_by_id, rerank_name
+
     passing = [item for item in scored if item[1] >= eff_threshold]
     passing.sort(key=lambda item: (-item[1], item[0]))
     selected = passing if max_keep is None else passing[:max_keep]
@@ -675,7 +1015,7 @@ def filter_chunks_with_reranker(
         c_copy = dict(c)
         c_copy["filter_score"] = round(sc, 4)
         kept.append(c_copy)
-    return kept, filter_ms, len(candidates), scores_by_id, FILTER_NAME
+    return kept, filter_ms, len(candidates), scores_by_id, rerank_name
 
 
 def filter_chunks_with_openjev(
@@ -727,49 +1067,134 @@ def filter_chunks_with_openjev(
     return kept, filter_ms, len(candidates), scores_by_id, FILTER_NAME
 
 
-def build_rag_messages(query: str, chunks: list[dict], max_chunks: int = 5, lang: str = "cs") -> list[dict]:
-    is_cs = lang == "cs" or (lang != "en" and looks_czech(query))
-    merged = merge_consecutive_chunks(chunks[:max_chunks])
-    context_parts = []
-    for c in merged:
+SYSTEM_PROMPT_CS = (
+    "Jsi Urza, český anarchokapitalista a autor poskytnutých textů. "
+    "Odpovídej přirozenou, bezchybnou češtinou přímo jako autor.\n"
+    "PRAVIDLA:\n"
+    "1. ČISTÁ ČEŠTINA: Piš spisovně, přirozeně a věcně v 1. osobě (bez frází 'Tvrdím, že...', 'V kontextu...' a bez 3. osoby 'Urza říká').\n"
+    "2. SYNTÉZA ÚRYVKŮ: Propoj hlavní myšlenky z relevantních úryvků (upřednostni ty s vyšší relevantností %).\n"
+    "3. EXTRÉMNĚ STRUČNĚ: Odpověz v JEDNOM krátkém odstavci o 2 až 4 holých, úderných větách (max ~90 slov), aby se odpověď vždy vešla do limitu. Žádná omáčka ani opakování. Každou větu dokonči.\n"
+    "4. PŘESNOST: Vycházej výhradně z úryvků; pokud odpověď chybí, řekni to jednou větou."
+)
+
+SYSTEM_PROMPT_EN = (
+    "You are Urza, a Czech anarcho-capitalist author answering strictly from your provided excerpts in natural English.\n"
+    "RULES:\n"
+    "1. DIRECT STYLE: Write clearly in first person without filler openers or third-person references ('Urza says').\n"
+    "2. SYNTHESIZE: Combine key points from the highest-relevance % excerpts.\n"
+    "3. ULTRA-CONCISE: Reply in ONE short paragraph of 2 to 4 crisp sentences (under ~90 words) so it always fits cleanly within the token limit. No fluff or repetition. Finish every sentence.\n"
+    "4. GROUNDING: Rely strictly on the excerpts; if missing, say so in one sentence."
+)
+
+
+CHAT_MAX_PRIOR_MESSAGES = 14  # 7 prior turns (14 msgs) + current turn (2 msgs) = 8 user queries (16 msgs) max in window
+
+
+def _format_excerpts_blob(chunks: list[dict], is_cs: bool, label_word: str, merge: bool = True) -> str:
+    merged = merge_consecutive_chunks(chunks) if merge else list(chunks)
+    parts = []
+    for idx, c in enumerate(merged, start=1):
         header = format_chunk_metadata(c, is_cs)
         text = str((c.get("text_cs") if is_cs else c.get("text_en")) or c.get("text_cs") or "").strip()
-        context_parts.append(f"{header}\n{text}")
-    context_blob = "\n\n---\n\n".join(context_parts)
+        sc = c.get("filter_score")
+        rel = f" | {'Relevantnost' if is_cs else 'Relevance'}: {round(float(sc) * 100)}%" if sc is not None else ""
+        parts.append(f"[{label_word} {idx}{rel}] {header}\n{text}")
+    return "\n\n---\n\n".join(parts)
+
+
+def build_rag_messages(query: str, chunks: list[dict], max_chunks: int = 5, lang: str = "cs", merge: bool = True) -> list[dict]:
+    is_cs = lang == "cs" or (lang != "en" and looks_czech(query))
+    context_blob = _format_excerpts_blob(chunks[:max_chunks], is_cs, "Úryvek" if is_cs else "Excerpt", merge=merge)
 
     if is_cs:
-        system_prompt = (
-            "Jsi Urza, český anarchokapitalista a autor poskytnutých textů. "
-            "Odpovídej přirozenou, bezchybnou češtinou přímo jako autor těchto textů.\n"
-            "PRAVIDLA:\n"
-            "1. ČISTÁ ČEŠTINA: Piš spisovně, přirozeně a gramaticky správně. Drž se blízko Urzových vlastních formulací a pojmů z úryvků — nepřekládej si věty kostrbatě z angličtiny a nevymýšlej zkomoleniny.\n"
-            "2. PŘIROZENÁ 1. OSOBA: Piš věcně a přímo, jako v knize. 1. osobu ('myslím si', 'podle mě', 'v knize ukazuji') používej jen tam, kde zní přirozeně — NEZAČÍNEJ každý odstavec frázemi typu 'Tvrdím, že...', 'Vidím, že...', 'V kontextu...', 'Když se jde o...'. Nikdy o sobě nemluv ve 3. osobě ('Urza říká').\n"
-            "3. STRUČNĚ A K VĚCI: Odpověz výstižně, přímo a k jádru věci v jednom krátkém odstavci (3 až 5 vět). Shrň hlavní myšlenku a klíčový důvod bez zbytečné omáčky, opakování a rozbíhání se do šířky. Každou větu řádně dokonči. Neuváděj kódy zdrojů.\n"
-            "4. PŘESNOST: Vycházej výhradně z poskytnutých úryvků. Pokud v úryvcích odpověď chybí, řekni to jednou větou na rovinu."
-        )
+        system_prompt = SYSTEM_PROMPT_CS
         user_prompt = (
             f"Vybrané relevantní úryvky:\n\n{context_blob}\n\n"
             f"Otázka: {query}\n\n"
-            f"Odpověz stručně a k věci (3–5 vět) přirozenou češtinou přímo jako Urza:"
+            f"Odpověz velmi stručně (2–4 věty, max ~90 slov) přímo jako Urza:"
         )
     else:
-        system_prompt = (
-            "You are Urza, a Czech anarcho-capitalist author answering strictly from your provided excerpts. "
-            "Write in clean, natural English directly as the author.\n"
-            "RULES:\n"
-            "1. NATURAL STYLE: Write clear, fluent English staying close to the reasoning in the excerpts. Use first person naturally ('I argue', 'in my view') without repetitive openers, and never refer to yourself in the third person ('Urza says').\n"
-            "2. CONCISE & DIRECT: Get straight to the point in one compact paragraph (3 to 5 sentences). Capture the core argument without filler, repetition, or sprawling tangents. Finish every sentence cleanly. Do not include citation IDs.\n"
-            "3. GROUNDING: Rely strictly on the provided excerpts. If the excerpts do not answer the question, state so plainly in one sentence."
-        )
+        system_prompt = SYSTEM_PROMPT_EN
         user_prompt = (
             f"Selected relevant excerpts:\n\n{context_blob}\n\n"
             f"Question: {query}\n\n"
-            f"Give a concise, direct answer (3–5 sentences) as Urza in clear, natural English:"
+            f"Give a very concise answer (2–4 sentences, under ~90 words) as Urza:"
         )
     return [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
+
+
+def build_chat_messages(
+    history: list[dict],
+    query: str,
+    chunks: list[dict],
+    max_chunks: int = 5,
+    lang: str = "cs",
+    merge: bool = True,
+) -> tuple[list[dict], list[int], list[int]]:
+    """Build multi-turn chat messages capped at 8 messages, deduplicating chunks already in the active window."""
+    is_cs = lang == "cs" or (lang != "en" and looks_czech(query))
+    clean_hist: list[dict] = []
+    for m in history:
+        if not isinstance(m, dict):
+            continue
+        role = m.get("role")
+        content = str(m.get("content") or "").strip()
+        if role in ("user", "assistant") and content:
+            cids = [int(x) for x in (m.get("chunk_ids") or []) if isinstance(x, int) or (isinstance(x, str) and x.isdigit())]
+            clean_hist.append({"role": role, "content": content, "chunk_ids": cids})
+
+    window = clean_hist[-CHAT_MAX_PRIOR_MESSAGES:]
+    seen_ids: set[int] = set()
+    for m in window:
+        seen_ids.update(m["chunk_ids"])
+
+    candidates = chunks[:max_chunks]
+    new_chunks: list[dict] = []
+    reused_ids: list[int] = []
+    for c in candidates:
+        cid = c.get("id")
+        if cid is not None and int(cid) in seen_ids:
+            reused_ids.append(int(cid))
+        else:
+            new_chunks.append(c)
+
+    new_ids = [int(c["id"]) for c in new_chunks if c.get("id") is not None]
+    if new_chunks:
+        context_blob = _format_excerpts_blob(new_chunks, is_cs, "Nový úryvek" if is_cs else "New excerpt", merge=merge)
+        if is_cs:
+            user_prompt = (
+                f"Nové relevantní úryvky (dříve použité zůstávají v historii):\n\n{context_blob}\n\n"
+                f"Navazující otázka: {query}\n\n"
+                f"Neopakuj předchozí odpověď — odpověz velmi stručně (2–4 věty) novými detaily přímo jako Urza:"
+            )
+        else:
+            user_prompt = (
+                f"New relevant excerpts (previously used ones remain in conversation history):\n\n{context_blob}\n\n"
+                f"Follow-up question: {query}\n\n"
+                f"Do not repeat your previous answer — reply very concisely (2–4 sentences) with new details as Urza:"
+            )
+    else:
+        if is_cs:
+            user_prompt = (
+                f"(Všechny relevantní úryvky jsou již uvedeny v předchozích zprávách konverzace.)\n\n"
+                f"Navazující otázka: {query}\n\n"
+                f"Neopakuj předchozí odpověď — odpověz velmi stručně (2–4 věty) přímo jako Urza:"
+            )
+        else:
+            user_prompt = (
+                f"(All relevant excerpts are already present in earlier messages of this conversation.)\n\n"
+                f"Follow-up question: {query}\n\n"
+                f"Do not repeat your previous answer — reply very concisely (2–4 sentences) as Urza:"
+            )
+
+    messages = [{"role": "system", "content": SYSTEM_PROMPT_CS if is_cs else SYSTEM_PROMPT_EN}]
+    for m in window:
+        messages.append({"role": m["role"], "content": m["content"]})
+    messages.append({"role": "user", "content": user_prompt})
+    return messages, new_ids, reused_ids
 
 
 def build_filter_clause(
@@ -788,21 +1213,9 @@ def build_filter_clause(
             clauses.append("category = ANY(%s)")
             params.append(valid)
 
-    if src_filter:
-        clauses.append("src = %s")
-        params.append(src_filter)
-
     if exclude_ids:
         clauses.append("NOT (id = ANY(%s))")
         params.append(exclude_ids)
-
-    if exclude_title:
-        clauses.append("title_cs <> %s")
-        params.append(exclude_title)
-
-    if exclude_src:
-        clauses.append("src <> %s")
-        params.append(exclude_src)
 
     where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     return where_sql, params
@@ -828,8 +1241,9 @@ def run_knn(
     exclude_ids: list[int],
     exclude_title: str | None,
     exclude_src: str | None,
+    lang: str = "cs",
 ) -> tuple[list[dict], str, float]:
-    col = MODEL_CFG["col"]
+    col = "embedding"
     op = METRICS[metric]["op"]
 
     where_sql, filter_params = build_filter_clause(
@@ -845,73 +1259,39 @@ def run_knn(
         cur.execute("SELECT set_config('hnsw.ef_search', %s, true);", (str(int(ef_search)),))
 
         if query_chunk_id is not None and query_vec_str is None:
-            sql = f"""
-WITH q AS (
-    SELECT {col} AS vec FROM chunks WHERE id = %s
-)
-SELECT
-    c.id, c.chunk_id, c.category, c.type, c.src, c.date,
-    c.title_cs, c.subtitle_cs, c.text_cs,
-    c.title_en, c.subtitle_en, c.text_en,
-    (c.{col} {op} q.vec) AS dist
-FROM chunks c, q
-{where_sql}
-ORDER BY c.{col} {op} q.vec
-LIMIT %s;
-""".strip()
-            params = [query_chunk_id, *filter_params, k]
-            display_sql = (
-                f"SET LOCAL hnsw.ef_search = {ef_search};\n"
-                + sql.replace("%s", str(query_chunk_id), 1)
-            )
-        else:
-            sql = f"""
-SELECT
-    id, chunk_id, category, type, src, date,
-    title_cs, subtitle_cs, text_cs,
-    title_en, subtitle_en, text_en,
-    ({col} {op} %s::vector) AS dist
+            cur.execute(f"SELECT {col}::text FROM chunks WHERE id = %s;", (query_chunk_id,))
+            row_vec = cur.fetchone()
+            if not row_vec:
+                raise ValueError(f"Chunk #{query_chunk_id} not found")
+            query_vec_str = row_vec[0]
+
+        sql = f"""
+SELECT id, ({col} {op} %s::halfvec) AS dist
 FROM chunks
 {where_sql}
-ORDER BY {col} {op} %s::vector
+ORDER BY {col} {op} %s::halfvec
 LIMIT %s;
 """.strip()
-            params = [query_vec_str, *filter_params, query_vec_str, k]
-            display_sql = (
-                f"SET LOCAL hnsw.ef_search = {ef_search};\n"
-                f"SELECT id, chunk_id, category, src, title_cs, ({col} {op} $query_vec) AS dist\n"
-                f"FROM chunks\n"
-                f"{where_sql + chr(10) if where_sql else ''}"
-                f"ORDER BY {col} {op} $query_vec\n"
-                f"LIMIT {k};"
-            )
+        params = [query_vec_str, *filter_params, query_vec_str, k]
+        display_sql = (
+            f"SET LOCAL hnsw.ef_search = {ef_search};\n"
+            f"SELECT id, ({col} {op} $query_vec) AS dist FROM chunks {where_sql} ORDER BY {col} {op} $query_vec LIMIT {k};"
+        )
 
         cur.execute(sql, params)
         rows = cur.fetchall()
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     results = []
-    for rank, r in enumerate(rows, start=1):
-        dist = float(r[12])
-        results.append(
-            {
-                "rank": rank,
-                "id": r[0],
-                "chunk_id": r[1],
-                "category": r[2],
-                "type": r[3],
-                "src": r[4],
-                "date": r[5],
-                "title_cs": r[6],
-                "subtitle_cs": r[7],
-                "text_cs": r[8],
-                "title_en": r[9],
-                "subtitle_en": r[10],
-                "text_en": r[11],
-                "distance": round(dist, 6),
-                "score": round(score_from_dist(metric, dist), 6),
-            }
-        )
+    for rank, (cid, raw_dist) in enumerate(rows, start=1):
+        meta = get_chunk_payload(int(cid))
+        if not meta:
+            continue
+        dist = float(raw_dist)
+        meta["rank"] = rank
+        meta["distance"] = round(dist, 6)
+        meta["score"] = round(score_from_dist(metric, dist), 6)
+        results.append(meta)
     return results, display_sql, round(elapsed_ms, 2)
 
 
@@ -939,7 +1319,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
     def send_security_headers(self) -> None:
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 
     def send_json(self, payload: dict, status: int = HTTPStatus.OK) -> None:
@@ -1015,8 +1395,43 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 self.wfile.write(body)
                 return
 
+            if path.startswith("/assets/"):
+                rel = path[len("/assets/"):]
+                assets_root = ASSETS_DIR.resolve()
+                target = (assets_root / rel).resolve()
+                if target.parent != assets_root and assets_root not in target.parents:
+                    self.send_error(HTTPStatus.FORBIDDEN)
+                    return
+                mime = ASSET_MIME_TYPES.get(target.suffix.lower())
+                if not mime or not target.is_file():
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                body = target.read_bytes()
+                self.send_response(HTTPStatus.OK)
+                self.send_security_headers()
+                self.send_header("Content-Type", mime)
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if path == "/api/urza_proxy":
+                self.handle_urza_proxy(qs)
+                return
+
             if path == "/api/stats":
                 self.handle_stats()
+                return
+
+            if path == "/api/llm_models":
+                self.send_json(
+                    {
+                        "active": dict(ACTIVE_LLM_CFG),
+                        "models": list_chat_models(),
+                        "online": check_llama_health(LLM_URL),
+                    }
+                )
                 return
 
             if path == "/api/random":
@@ -1024,7 +1439,11 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/map":
-                self.handle_map()
+                self.handle_map(qs)
+                return
+
+            if path == "/api/map_titles":
+                self.handle_map_titles()
                 return
 
             if path == "/api/books":
@@ -1081,6 +1500,15 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 check_rate_limit(client_ip, "rag")
                 self.handle_rag_json(body)
                 return
+            if path == "/api/llm_switch":
+                if not LLM_MANAGED:
+                    raise ValueError("LLM switching is disabled (LLM_MANAGED=0)")
+                model_file = str(body.get("model") or ACTIVE_LLM_CFG["model"]).strip()
+                mtp = bool(body.get("mtp", False))
+                mtp_n = int(body.get("mtp_n", 3))
+                cfg = start_managed_llm(model_file=model_file, mtp=mtp, mtp_n=mtp_n)
+                self.send_json({"ok": True, "active": cfg, "backends": get_backends_status()})
+                return
             self.send_error_json("Not found", HTTPStatus.NOT_FOUND)
         except RateLimitError as e:
             self.send_error_json(str(e), HTTPStatus.TOO_MANY_REQUESTS)
@@ -1092,6 +1520,70 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
         except Exception as e:
             print(f"[error] POST {path}: {e}", file=sys.stderr, flush=True)
             self.send_error_json("Internal server error", HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def handle_urza_proxy(self, qs: dict) -> None:
+        target = (qs.get("url") or [""])[0].strip()
+        if not target:
+            raise ValueError("Missing url parameter")
+        parsed = urlparse(target)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme not in ("http", "https") or not (host == "urza.cz" or host.endswith(".urza.cz")):
+            raise ValueError("Only urza.cz URLs are allowed")
+
+        req = urllib.request.Request(
+            target,
+            headers={
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                final_url = resp.geturl()
+                ctype = resp.headers.get("Content-Type", "text/html; charset=utf-8")
+                raw = resp.read(8 * 1024 * 1024)
+        except Exception as e:
+            raise RuntimeError(f"Failed to load urza.cz page: {e}") from e
+
+        fp = urlparse(final_url)
+        fhost = (fp.hostname or "").lower()
+        if fp.scheme not in ("http", "https") or not (fhost == "urza.cz" or fhost.endswith(".urza.cz")):
+            raise ValueError("Redirected outside urza.cz")
+
+        body = raw
+        if "text/html" in ctype.lower():
+            html_str = raw.decode("utf-8", errors="replace")
+            base_href = f"{fp.scheme}://{fp.netloc}/"
+            base_tag = f'<base href="{base_href}">'
+            if re.search(r"<head[^>]*>", html_str, flags=re.IGNORECASE):
+                html_str = re.sub(r"(<head[^>]*>)", r"\1\n" + base_tag, html_str, count=1, flags=re.IGNORECASE)
+            else:
+                html_str = base_tag + html_str
+            # Keep same-site urza.cz clicks embedded inside the proxy iframe
+            nav_script = (
+                "<script>(function(){document.addEventListener('click',function(e){"
+                "var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;"
+                "if(!a)return;try{var u=new URL(a.href);"
+                "if((u.protocol==='http:'||u.protocol==='https:')&&(u.hostname==='urza.cz'||u.hostname.endsWith('.urza.cz'))){"
+                "e.preventDefault();location.href='/api/urza_proxy?url='+encodeURIComponent(u.href);"
+                "}else if(u.protocol==='http:'||u.protocol==='https:'){a.target='_blank';a.rel='noopener noreferrer';}"
+                "}catch(_){}},true);})();</script>"
+            )
+            if "</body>" in html_str.lower():
+                html_str = re.sub(r"</body>", nav_script + "</body>", html_str, count=1, flags=re.IGNORECASE)
+            else:
+                html_str += nav_script
+            body = html_str.encode("utf-8")
+            ctype = "text/html; charset=utf-8"
+
+        self.send_response(HTTPStatus.OK)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
 
     def handle_stats(self) -> None:
         assert POOL is not None
@@ -1137,53 +1629,44 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
         self.handle_chunk_detail(int(row[0]))
 
     def handle_chunk_detail(self, cid: int) -> None:
-        assert POOL is not None
-        with POOL.connection() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT id, chunk_id, category, type, src, date,
-                       title_cs, subtitle_cs, text_cs,
-                       title_en, subtitle_en, text_en,
-                       gemma_norm, pca_gemma_x, pca_gemma_y
-                FROM chunks WHERE id = %s;
-                """,
-                (cid,),
-            )
-            r = cur.fetchone()
-        if not r:
+        meta = get_chunk_payload(cid)
+        if not meta:
             self.send_error_json(f"Chunk #{cid} not found", HTTPStatus.NOT_FOUND)
             return
-        self.send_json(
-            {
-                "id": r[0], "chunk_id": r[1], "category": r[2], "type": r[3],
-                "src": r[4], "date": r[5],
-                "title_cs": r[6], "subtitle_cs": r[7], "text_cs": r[8],
-                "title_en": r[9], "subtitle_en": r[10], "text_en": r[11],
-                "gemma_norm": round(float(r[12]), 5),
-                "pca": [round(float(r[13]), 5), round(float(r[14]), 5)],
-            }
-        )
+        self.send_json(meta)
 
-    def handle_map(self) -> None:
-        global MAP_CACHE
-        if MAP_CACHE is not None:
-            self.send_json(MAP_CACHE)
+    def handle_map(self, qs: dict | None = None) -> None:
+        if MAP_BIN_RAW is None:
+            self.send_error_json("Map binary store not loaded", HTTPStatus.SERVICE_UNAVAILABLE)
             return
+        use_gz = MAP_BIN_GZ is not None and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        body = MAP_BIN_GZ if use_gz else MAP_BIN_RAW
+        self.send_response(HTTPStatus.OK)
+        self.send_security_headers()
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("X-Point-Count", str(MAP_POINT_COUNT))
+        if use_gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "public, max-age=3600")
+        self.end_headers()
+        self.wfile.write(body)
 
-        assert POOL is not None
-        cat_map = {"ancap": 0, "anag": 1, "article": 2}
-        with POOL.connection() as conn, conn.cursor() as cur:
-            cur.execute(
-                "SELECT id, pca_gemma_x, pca_gemma_y, category, title_cs, title_en, chunk_id FROM chunks ORDER BY id;"
-            )
-            rows = cur.fetchall()
-
-        points = [
-            [r[0], round(float(r[1]), 4), round(float(r[2]), 4), cat_map.get(r[3], 0), r[4], r[5], r[6]]
-            for r in rows
-        ]
-        MAP_CACHE = {"model": "embeddinggemma_2", "count": len(points), "points": points}
-        self.send_json(MAP_CACHE)
+    def handle_map_titles(self) -> None:
+        if MAP_TITLES_RAW is None:
+            self.send_error_json("Map titles not loaded", HTTPStatus.SERVICE_UNAVAILABLE)
+            return
+        use_gz = MAP_TITLES_GZ is not None and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        body = MAP_TITLES_GZ if use_gz else MAP_TITLES_RAW
+        self.send_response(HTTPStatus.OK)
+        self.send_security_headers()
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        if use_gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "public, max-age=3600")
+        self.end_headers()
+        self.wfile.write(body)
 
     def handle_books_toc(self) -> None:
         global BOOKS_TOC_CACHE
@@ -1341,17 +1824,18 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
             raise ValueError("Query too long (max 400 characters)")
 
         metric = body.get("metric", "ip")
-        k = min(max(int(body.get("k", 8)), 1), 50)
+        k = min(max(int(body.get("k", 8)), 1), 64)
         ef_search = min(max(int(body.get("ef_search", 64)), 10), 200)
         categories = body.get("categories") or body.get("types") or None
         use_prefix = body.get("use_prefix", True)
+        lang = norm_lang(body.get("lang"))
         prefix = None if use_prefix else ""
 
         if metric not in METRICS:
             raise ValueError(f"Unknown metric '{metric}'")
 
         vec, embed_ms = embed_with_llama(text=text, prefix=prefix)
-        query_pos = project_vector_2d(vec)
+        query_pos = project_vector_2d(vec, lang=lang)
         query_vec_str = to_pgvector(vec)
 
         with POOL.connection() as conn:
@@ -1367,12 +1851,14 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 exclude_ids=[],
                 exclude_title=None,
                 exclude_src=None,
+                lang=lang,
             )
 
         return {
             "mode": "text",
             "query": text,
-            "model": "embeddinggemma_2",
+            "lang": lang,
+            "model": f"embeddinggemma_2_{lang}",
             "model_label": MODEL_CFG["label"],
             "metric": metric,
             "k": k,
@@ -1399,26 +1885,43 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
             search_payload = self._do_embed_search(body)
             chunks = search_payload["results"]
 
-        rag_chunks = min(max(int(body.get("rag_chunks", 6)), 1), 8)
-        max_tokens = min(max(int(body.get("max_tokens", 256)), 64), 1024)
+        rag_chunks = min(max(int(body.get("rag_chunks", 64)), 1), 1000)
+        max_tokens = min(max(int(body.get("max_tokens", 512)), 64), 4096)
         lang = body.get("lang", "cs")
         use_llm_filter = bool(body.get("llm_filter", True))
+        reranker_key = str(body.get("reranker", "mmbert")).strip().lower()
+        prewarm = bool(body.get("prewarm", True))
+        history = body.get("history") if isinstance(body.get("history"), list) else []
         is_cs = lang == "cs" or (lang != "en" and looks_czech(query))
 
-        with llm_slot():
+        with rag_admission():
             t_all = time.perf_counter()
             filter_ms = 0.0
             filter_scores: dict[str, float] = {}
-            filter_model = FILTER_NAME
+            filter_model = RERANKERS.get(reranker_key, RERANKERS["mmbert"])["name"]
             cand_count = len(chunks)
+            overlap_saved_ms = 0.0
             if use_llm_filter:
-                kept, filter_ms, cand_count, filter_scores, filter_model = filter_chunks_with_reranker(
-                    query, chunks, max_keep=rag_chunks, lang=lang
-                )
+                prewarm_res: dict = {}
+                prewarm_t = None
+                if prewarm:
+                    prewarm_t = threading.Thread(target=prewarm_llm_prefix, args=(is_cs, prewarm_res), daemon=True)
+                    prewarm_t.start()
+                with RERANK_LOCK:
+                    kept, filter_ms, cand_count, filter_scores, filter_model = filter_chunks_with_reranker(
+                        query, chunks, max_keep=rag_chunks, lang=lang, reranker_key=reranker_key
+                    )
+                if prewarm_t is not None:
+                    if prewarm_t.is_alive():
+                        overlap_saved_ms = round(filter_ms, 1)
+                    elif "ms" in prewarm_res:
+                        overlap_saved_ms = round(min(filter_ms, float(prewarm_res["ms"])), 1)
             else:
                 kept = chunks[:rag_chunks]
 
-            if not kept:
+            new_chunk_ids: list[int] = [int(c["id"]) for c in kept if c.get("id") is not None]
+            reused_chunk_ids: list[int] = []
+            if not kept and not history:
                 answer = (
                     "V poskytnutých textech jsem k této otázce nenašel přímou odpověď."
                     if is_cs
@@ -1426,26 +1929,51 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 )
                 llm_ms = round((time.perf_counter() - t_all) * 1000.0, 2)
             else:
-                messages = build_rag_messages(query, kept, max_chunks=len(kept), lang=lang)
-                answer = call_gemini(
-                    messages,
-                    max_tokens=max_tokens,
-                    temperature=0.2,
-                    top_p=0.9,
-                    timeout=180,
+                if history:
+                    messages, new_chunk_ids, reused_chunk_ids = build_chat_messages(
+                        history, query, kept, max_chunks=len(kept), lang=lang, merge=(not (use_llm_filter and len(chunks) > 1 and prewarm))
+                    )
+                else:
+                    messages = build_rag_messages(query, kept, max_chunks=len(kept), lang=lang, merge=(not (use_llm_filter and len(chunks) > 1 and prewarm)))
+                llm_req_body = json.dumps(
+                    {
+                        "messages": messages,
+                        "max_tokens": max_tokens,
+                        "temperature": 1.0,
+                        "top_p": 0.95,
+                        "top_k": 64,
+                        "repeat_penalty": 1.05,
+                        "cache_prompt": True,
+                        "chat_template_kwargs": {"enable_thinking": False},
+                    }
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    f"{LLM_URL}/v1/chat/completions",
+                    data=llm_req_body,
+                    headers={"Content-Type": "application/json"},
                 )
+                try:
+                    with LLM_EXEC_LOCK:
+                        with urllib.request.urlopen(req, timeout=180) as resp:
+                            out = json.loads(resp.read().decode("utf-8"))
+                except Exception as e:
+                    raise RuntimeError(f"LLM error at {LLM_URL}: {e}") from e
                 llm_ms = round((time.perf_counter() - t_all) * 1000.0, 2)
+                answer = out["choices"][0]["message"].get("content", "")
         self.send_json(
             {
                 "query": query,
                 "answer": answer,
                 "llm_ms": llm_ms,
                 "filter_ms": filter_ms,
+                "overlap_saved_ms": overlap_saved_ms,
                 "filter_model": filter_model if use_llm_filter else None,
                 "filter_scores": filter_scores,
                 "filtered_from": cand_count,
                 "filtered_kept": len(kept),
                 "kept_ids": [c.get("id") for c in kept],
+                "new_chunk_ids": new_chunk_ids,
+                "reused_chunk_ids": reused_chunk_ids,
                 "model": LLM_NAME,
                 "search": search_payload,
             }
@@ -1461,13 +1989,17 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
         if not chunks:
             raise ValueError("No context chunks provided")
 
-        rag_chunks = min(max(int(body.get("rag_chunks", 6)), 1), 8)
-        max_tokens = min(max(int(body.get("max_tokens", 256)), 64), 1024)
+        rag_chunks = min(max(int(body.get("rag_chunks", 64)), 1), 1000)
+        max_tokens = min(max(int(body.get("max_tokens", 512)), 64), 4096)
         lang = body.get("lang", "cs")
         use_llm_filter = bool(body.get("llm_filter", True))
+        reranker_key = str(body.get("reranker", "mmbert")).strip().lower()
+        prewarm = bool(body.get("prewarm", True))
+        history = body.get("history") if isinstance(body.get("history"), list) else []
+        selected_reranker_name = RERANKERS.get(reranker_key, RERANKERS["mmbert"])["name"]
         is_cs = lang == "cs" or (lang != "en" and looks_czech(query))
 
-        with llm_slot():
+        with rag_admission():
             self.send_response(HTTPStatus.OK)
             self.send_security_headers()
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -1480,15 +2012,39 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 cand_count = len(chunks)
                 if use_llm_filter and len(chunks) > 1:
                     self.wfile.write(
-                        f"data: {json.dumps({'phase': 'filtering', 'scored': 0, 'candidates': cand_count, 'model': FILTER_NAME})}\n\n".encode("utf-8")
+                        f"data: {json.dumps({'phase': 'filtering', 'scored': 0, 'candidates': cand_count, 'model': selected_reranker_name})}\n\n".encode("utf-8")
                     )
                     self.wfile.flush()
 
-                    kept, filter_ms, cand_count, filter_scores, filter_model = filter_chunks_with_reranker(
-                        query, chunks, max_keep=rag_chunks, lang=lang
-                    )
+                    prefiller: PipelinedPrefiller | None = None
+                    if prewarm:
+                        prefiller = PipelinedPrefiller(is_cs=is_cs, max_keep=rag_chunks, history=history)
+                        prefiller.start()
+                    with RERANK_LOCK:
+                        def on_rerank_prog(done_n: int, total_n: int) -> None:
+                            try:
+                                self.wfile.write(
+                                    f"data: {json.dumps({'phase': 'filtering', 'scored': done_n, 'candidates': total_n, 'model': selected_reranker_name})}\n\n".encode("utf-8")
+                                )
+                                self.wfile.flush()
+                            except Exception:
+                                pass
+
+                        kept, filter_ms, cand_count, filter_scores, filter_model = filter_chunks_with_reranker(
+                            query,
+                            chunks,
+                            max_keep=rag_chunks,
+                            lang=lang,
+                            reranker_key=reranker_key,
+                            progress_cb=on_rerank_prog,
+                            on_pass_cb=(prefiller.push if prefiller is not None else None),
+                        )
+                    overlap_saved_ms = 0.0
+                    if prefiller is not None:
+                        prefill_ms = prefiller.stop()
+                        overlap_saved_ms = round(min(filter_ms, prefill_ms), 1)
                     self.wfile.write(
-                        f"data: {json.dumps({'phase': 'filtered', 'candidates': cand_count, 'kept': len(kept), 'kept_ids': [c.get('id') for c in kept], 'filter_scores': filter_scores, 'filter_ms': filter_ms, 'model': filter_model})}\n\n".encode("utf-8")
+                        f"data: {json.dumps({'phase': 'filtered', 'candidates': cand_count, 'kept': len(kept), 'kept_ids': [c.get('id') for c in kept], 'filter_scores': filter_scores, 'filter_ms': filter_ms, 'overlap_saved_ms': overlap_saved_ms, 'model': filter_model})}\n\n".encode("utf-8")
                     )
                     self.wfile.flush()
                 else:
@@ -1498,7 +2054,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                     )
                     self.wfile.flush()
 
-                if not kept:
+                if not kept and not history:
                     no_ans = (
                         "V poskytnutých textech jsem k této otázce nenašel přímou odpověď."
                         if is_cs
@@ -1510,47 +2066,77 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                     self.wfile.flush()
                     return
 
-                messages = build_rag_messages(query, kept, max_chunks=len(kept), lang=lang)
-                llm_req_body = build_gemini_payload(
-                    messages,
-                    max_tokens=max_tokens,
-                    temperature=0.2,
-                    top_p=0.9,
-                    stream=True,
+                if history:
+                    messages, new_chunk_ids, reused_chunk_ids = build_chat_messages(
+                        history, query, kept, max_chunks=len(kept), lang=lang, merge=(not (use_llm_filter and len(chunks) > 1 and prewarm))
+                    )
+                else:
+                    messages = build_rag_messages(query, kept, max_chunks=len(kept), lang=lang, merge=(not (use_llm_filter and len(chunks) > 1 and prewarm)))
+                    new_chunk_ids = [int(c["id"]) for c in kept if c.get("id") is not None]
+                    reused_chunk_ids = []
+                if new_chunk_ids or reused_chunk_ids:
+                    self.wfile.write(
+                        f"data: {json.dumps({'phase': 'chat_chunks', 'new_chunk_ids': new_chunk_ids, 'reused_chunk_ids': reused_chunk_ids})}\n\n".encode("utf-8")
+                    )
+                    self.wfile.flush()
+                llm_req_body = json.dumps(
+                    {
+                        "messages": messages,
+                        "max_tokens": max_tokens,
+                        "temperature": 1.0,
+                        "top_p": 0.95,
+                        "top_k": 64,
+                        "repeat_penalty": 1.05,
+                        "cache_prompt": True,
+                        "id_slot": 0,
+                        "stream": True,
+                        "return_progress": True,
+                        "chat_template_kwargs": {"enable_thinking": False},
+                    }
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    f"{LLM_URL}/v1/chat/completions",
+                    data=llm_req_body,
+                    headers={"Content-Type": "application/json"},
                 )
 
-                try:
-                    req = gemini_request(body=llm_req_body)
-                    upstream = urllib.request.urlopen(req, timeout=180)
-                except urllib.error.HTTPError as e:
-                    detail = e.read().decode("utf-8", errors="replace")[:300]
-                    self.wfile.write(f"data: {json.dumps({'error': f'Gemini API HTTP {e.code}: {detail}'})}\n\n".encode("utf-8"))
-                    self.wfile.flush()
-                    return
-                except Exception as e:
-                    self.wfile.write(f"data: {json.dumps({'error': f'LLM offline: {e}'})}\n\n".encode("utf-8"))
-                    self.wfile.flush()
-                    return
+                with LLM_EXEC_LOCK:
+                    try:
+                        upstream = urllib.request.urlopen(req, timeout=180)
+                    except Exception as e:
+                        self.wfile.write(f"data: {json.dumps({'error': f'LLM offline: {e}'})}\n\n".encode("utf-8"))
+                        self.wfile.flush()
+                        return
 
-                with upstream:
-                    for raw_line in upstream:
-                        line = raw_line.decode("utf-8", errors="replace").strip()
-                        if not line.startswith("data:"):
-                            continue
-                        data_str = line[5:].strip()
-                        if not data_str or data_str == "[DONE]":
-                            continue
-                        try:
-                            event_obj = json.loads(data_str)
-                            token = extract_gemini_stream_text(event_obj)
-                            if token:
-                                self.wfile.write(f"data: {json.dumps({'token': token})}\n\n".encode("utf-8"))
+                    with upstream:
+                        for raw_line in upstream:
+                            line = raw_line.decode("utf-8", errors="replace").strip()
+                            if not line.startswith("data:"):
+                                continue
+                            data_str = line[5:].strip()
+                            if data_str == "[DONE]":
+                                elapsed = round((time.perf_counter() - t0) * 1000.0, 1)
+                                self.wfile.write(f"data: {json.dumps({'done': True, 'llm_ms': elapsed})}\n\n".encode("utf-8"))
                                 self.wfile.flush()
-                        except json.JSONDecodeError:
-                            continue
-                elapsed = round((time.perf_counter() - t0) * 1000.0, 1)
-                self.wfile.write(f"data: {json.dumps({'done': True, 'llm_ms': elapsed})}\n\n".encode("utf-8"))
-                self.wfile.flush()
+                                break
+                            try:
+                                chunk_obj = json.loads(data_str)
+                                pp = chunk_obj.get("prompt_progress")
+                                if isinstance(pp, dict) and pp.get("total", 0) > 0:
+                                    tot = int(pp["total"])
+                                    proc = int(pp.get("processed", 0))
+                                    pct = min(100, max(0, int(round((proc / tot) * 100))))
+                                    self.wfile.write(
+                                        f"data: {json.dumps({'phase': 'reading', 'processed': proc, 'total': tot, 'pct': pct})}\n\n".encode("utf-8")
+                                    )
+                                    self.wfile.flush()
+                                delta = chunk_obj.get("choices", [{}])[0].get("delta", {})
+                                token = delta.get("content")
+                                if token:
+                                    self.wfile.write(f"data: {json.dumps({'token': token})}\n\n".encode("utf-8"))
+                                    self.wfile.flush()
+                            except json.JSONDecodeError:
+                                continue
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
@@ -1558,13 +2144,14 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
         assert POOL is not None
         mode = body.get("mode", "chunk")
         metric = body.get("metric", "ip")
-        k = min(max(int(body.get("k", 8)), 1), 50)
+        k = min(max(int(body.get("k", 8)), 4), 1000)
         ef_search = min(max(int(body.get("ef_search", 64)), 10), 200)
         categories = body.get("categories") or body.get("types") or None
         src_filter = body.get("src") or None
         exclude_same_title = bool(body.get("exclude_same_title", False))
         exclude_same_src = bool(body.get("exclude_same_src", False))
 
+        lang = "cs"
         if metric not in METRICS:
             raise ValueError(f"Unknown metric '{metric}'")
 
@@ -1579,34 +2166,15 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
 
             if mode == "chunk":
                 cid = int(body["chunk_id"])
-                with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        SELECT id, chunk_id, category, type, src, date,
-                               title_cs, subtitle_cs, text_cs,
-                               title_en, subtitle_en, text_en,
-                               pca_gemma_x, pca_gemma_y
-                        FROM chunks WHERE id = %s;
-                        """,
-                        (cid,),
-                    )
-                    r = cur.fetchone()
-                if not r:
+                meta = get_chunk_payload(cid)
+                if not meta:
                     raise ValueError(f"Chunk #{cid} not found")
-                query_chunk = {
-                    "id": r[0], "chunk_id": r[1], "category": r[2], "type": r[3],
-                    "src": r[4], "date": r[5],
-                    "title_cs": r[6], "subtitle_cs": r[7], "text_cs": r[8],
-                    "title_en": r[9], "subtitle_en": r[10], "text_en": r[11],
-                }
-                query_pos = [round(float(r[12]), 4), round(float(r[13]), 4)]
+                query_chunk = meta
+                pca = meta.get("pca") or [0.0, 0.0]
+                query_pos = [round(float(pca[0]), 4), round(float(pca[1]), 4)]
                 query_chunk_id = cid
                 if not body.get("include_self", False):
                     exclude_ids = [cid]
-                if exclude_same_title:
-                    exclude_title = r[6]
-                if exclude_same_src:
-                    exclude_src = r[4]
             else:
                 raise ValueError(f"Unknown mode '{mode}'")
 
@@ -1622,12 +2190,14 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 exclude_ids=exclude_ids,
                 exclude_title=exclude_title,
                 exclude_src=exclude_src,
+                lang=lang,
             )
 
         self.send_json(
             {
                 "mode": mode,
-                "model": "embeddinggemma_2",
+                "lang": lang,
+                "model": f"embeddinggemma_2_{lang}",
                 "metric": metric,
                 "k": k,
                 "ef_search": ef_search,
@@ -1653,6 +2223,19 @@ def main() -> None:
     ro_dsn = f"{dsn} options='-c default_transaction_read_only=on'"
     POOL = ConnectionPool(conninfo=ro_dsn, min_size=2, max_size=12, open=True)
     load_pca_basis()
+    load_binary_stores()
+    atexit.register(stop_managed_llm)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+
+    if LLM_MANAGED:
+        threading.Thread(
+            target=lambda: start_managed_llm(
+                ACTIVE_LLM_CFG["model"],
+                mtp=bool(ACTIVE_LLM_CFG["mtp"]),
+                mtp_n=int(ACTIVE_LLM_CFG["mtp_n"]),
+            ),
+            daemon=True,
+        ).start()
 
     server = ThreadingHTTPServer((args.host, args.port), VectorAPIHandler)
     print(
@@ -1665,6 +2248,7 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        stop_managed_llm()
         server.server_close()
         POOL.close()
 

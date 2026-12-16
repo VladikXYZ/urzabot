@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ancap Vectors — 2D Map, Urza RAG &amp; Books</title>
+  <title>ask urzabot</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CclipPath id='r'%3E%3Crect x='2' y='2' width='60' height='60' rx='14'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url(%23r)'%3E%3Crect x='2' y='2' width='60' height='60' fill='%23111114'/%3E%3Cpolygon points='2,2 62,2 2,62' fill='%23facc15'/%3E%3C/g%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%23facc15' stroke-width='3'/%3E%3Crect x='16' y='21' width='32' height='22' rx='8' fill='%2309090b' stroke='%2322d3ee' stroke-width='2.5'/%3E%3Ccircle cx='25' cy='32' r='3.5' fill='%2322d3ee'/%3E%3Ccircle cx='39' cy='32' r='3.5' fill='%2322d3ee'/%3E%3C/svg%3E" />
   <style>
     :root {
       --black: #000000;
@@ -27,9 +28,13 @@
       --yellow-ink: #000000;
       --orange: #f97316;
       --orange-dim: rgba(249, 115, 22, 0.16);
+      --yt: #ff0033;
+      --yt-dim: rgba(255, 0, 51, 0.15);
+      --cyan: #22d3ee;
+      --cyan-dim: rgba(34, 211, 238, 0.14);
       --map-bg: #000000;
       --hud-bg: rgba(0, 0, 0, 0.88);
-      --rag-bg: linear-gradient(135deg, rgba(250, 204, 21, 0.09), #0b0b0e);
+      --rag-bg: linear-gradient(135deg, rgba(34, 211, 238, 0.09), #0b0b0e);
       --step-bg: rgba(0, 0, 0, 0.7);
       --modal-bg: rgba(0, 0, 0, 0.94);
       --banner-text: #fef08a;
@@ -59,9 +64,13 @@
       --yellow-ink: #09090b;
       --orange: #ea580c;
       --orange-dim: rgba(234, 88, 12, 0.13);
+      --yt: #dc2626;
+      --yt-dim: rgba(220, 38, 38, 0.12);
+      --cyan: #0891b2;
+      --cyan-dim: rgba(8, 145, 178, 0.14);
       --map-bg: #fafafa;
       --hud-bg: rgba(255, 255, 255, 0.92);
-      --rag-bg: linear-gradient(135deg, rgba(250, 204, 21, 0.18), #ffffff);
+      --rag-bg: linear-gradient(135deg, rgba(8, 145, 178, 0.12), #ffffff);
       --step-bg: #f4f4f5;
       --modal-bg: rgba(255, 255, 255, 0.96);
       --banner-text: #854d0e;
@@ -91,6 +100,10 @@
       background: var(--yellow);
     }
 
+    html {
+      font-size: 16px;
+    }
+
     html, body {
       height: 100%;
       background: var(--bg);
@@ -115,9 +128,9 @@
     header {
       background: var(--black);
       border-bottom: 1px solid var(--border);
-      padding: 0.65rem 1rem;
-      display: flex;
-      flex-wrap: wrap;
+      padding: 0.5rem 1rem;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 0.6rem;
       z-index: 20;
@@ -141,7 +154,7 @@
     }
 
     .brand-title {
-      font-size: 1rem;
+      font-size: 1.35rem;
       font-weight: 800;
       letter-spacing: -0.02em;
       color: var(--white);
@@ -160,6 +173,7 @@
     .header-actions {
       display: flex;
       align-items: center;
+      justify-content: flex-end;
       gap: 0.42rem;
       flex-wrap: wrap;
       flex-shrink: 0;
@@ -301,6 +315,20 @@
       border-color: rgba(249, 115, 22, 0.42);
     }
     button.orange-btn:hover, .btn-link.orange-btn:hover { background: rgba(249, 115, 22, 0.26); color: #fb923c; }
+
+    button.red-btn, .btn-link.red-btn {
+      background: var(--yt-dim);
+      color: var(--yt);
+      border-color: rgba(255, 0, 51, 0.45);
+    }
+    button.red-btn:hover, .btn-link.red-btn:hover { background: rgba(255, 0, 51, 0.24); }
+
+    button.cyan-btn {
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border-color: var(--cyan);
+    }
+    button.cyan-btn:hover { background: rgba(34, 211, 238, 0.24); }
 
     button.sm, .btn-link.sm {
       padding: 0.24rem 0.55rem;
@@ -453,6 +481,7 @@
     .chip.active.ancap { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
     .chip.active.anag { background: var(--gray-bg); border-color: var(--gray); color: var(--text); }
     .chip.active.article { background: var(--orange-dim); border-color: var(--orange); color: var(--orange); }
+    .chip.active.yt { background: var(--yt-dim); border-color: var(--yt); color: var(--yt); }
 
     .check { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--gray); cursor: pointer; user-select: none; }
     .check input { accent-color: var(--yellow); }
@@ -487,6 +516,12 @@
       display: grid;
       grid-template-columns: minmax(260px, var(--map-col, 55fr)) 6px minmax(300px, var(--res-col, 45fr));
     }
+    .workspace.swapped {
+      grid-template-columns: minmax(300px, var(--res-col, 45fr)) 6px minmax(260px, var(--map-col, 55fr));
+    }
+    .workspace.swapped .results-pane { order: 1; }
+    .workspace.swapped .split-handle { order: 2; }
+    .workspace.swapped .map-pane { order: 3; }
 
     .split-handle {
       background: var(--border);
@@ -539,10 +574,17 @@
       pointer-events: none; gap: 0.45rem; flex-wrap: wrap;
     }
     .map-hud-group { display: flex; align-items: center; gap: 0.4rem; pointer-events: auto; }
+    .map-hud-bottom-right {
+      position: absolute;
+      bottom: 0.7rem; right: 0.7rem;
+      display: flex; align-items: center; gap: 0.4rem;
+      z-index: 6;
+    }
 
     .map-legend {
       position: absolute;
       bottom: 0.7rem; left: 0.7rem;
+      max-width: calc(100% - 1.4rem);
       display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;
       background: var(--hud-bg);
       backdrop-filter: blur(6px);
@@ -562,21 +604,142 @@
       display: none; z-index: 12;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
     }
+    .map-pane .chip { font-size: 1.125rem; padding: 0.36rem 0.78rem; }
+    .map-pane .map-legend { font-size: 1.11rem; }
+    .map-pane .map-tooltip { font-size: 1.17rem; max-width: 420px; }
+    .map-pane button.sm { font-size: 1.11rem; padding: 0.34rem 0.72rem; }
 
     .results-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg); }
     .results-topbar {
-      padding: 0.7rem 1rem;
+      padding: 0.6rem 1rem;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 0.5rem; flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: flex-start;
+      gap: 1rem; flex-wrap: wrap;
     }
-    .results-scroll { flex: 1; overflow-y: auto; padding: 0.85rem 1rem 1.5rem; }
+    .results-settings-bar {
+      padding: 0.45rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+    }
+    .pane-top .search-bar {
+      flex: 0 0 auto;
+    }
+    .mode-switch {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .mode-switch button {
+      border: none;
+      background: transparent;
+      color: var(--gray);
+      padding: 0.28rem 0.72rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .mode-switch button.active {
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.35);
+    }
+    .pane-top {
+      flex: 0 0 auto;
+      max-height: 44%;
+      overflow-y: auto;
+      padding: 0.7rem 1rem 0.65rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .pane-top.chat-active {
+      flex: 1 1 54%;
+      max-height: 62%;
+      min-height: 210px;
+      overflow: hidden;
+    }
+    .pane-top.chat-active .rag-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 0;
+    }
+    .rag-scroll-area {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    #ragHeadActions:empty { display: none; }
+    .results-pane .rag-steps { font-size: 0.875rem; }
+    .results-pane .mode-switch button { font-size: 0.975rem; }
+    .results-pane .results-settings-bar,
+    .results-pane .results-settings-bar button,
+    .results-pane .k-box label,
+    .results-pane .k-box input,
+    .results-pane .lang-toggle button { font-size: 0.98rem; }
+    .results-pane .search-bar { align-items: stretch; flex-wrap: nowrap; }
+    .results-pane .search-bar input { font-size: 1.1rem; padding: 0.52rem 0.85rem; }
+    .results-pane #searchBtn {
+      font-size: 1.1rem;
+      padding: 0.52rem 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .results-pane .rag-query-line { font-size: 1.18rem; }
+    .results-pane .rag-chunk-preview { font-size: 1rem; }
+    .results-pane .rag-body,
+    .results-pane .chat-msg { font-size: 1.1rem; }
+    .results-pane .res-title { font-size: 1.11rem; }
+    .results-pane .res-subtitle { font-size: 0.96rem; }
+    .results-pane .res-text { font-size: 1.04rem; }
+    .results-pane .res-meta,
+    .results-pane .nearest-divider,
+    .results-pane .pill,
+    .results-pane button.sm,
+    .results-pane .btn-link.sm,
+    .results-pane .muted { font-size: 0.95rem; }
+    .results-pane #chatFollowupInput { font-size: 1.1rem; padding: 0.5rem 0.8rem; border-radius: 9px; }
+    .results-pane #chatSendBtn,
+    .results-pane #chatResetBtn {
+      font-size: 1.1rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .results-pane #chatCountPill { font-size: 0.95rem; padding: 0.35rem 0.65rem; }
+    .pane-top.chat-active .rag-head:has(#ragExtraBadges:empty) { display: none; }
+    .results-pane #advDrawer .adv-grid,
+    .results-pane #advDrawer .ctrl label,
+    .results-pane #advDrawer select { font-size: 0.95rem; }
+
+    .pane-bottom {
+      flex: 1 1 46%;
+      min-height: 150px;
+      overflow-y: auto;
+      padding: 0.65rem 1rem 1.4rem;
+    }
 
     /* RAG card + interactive stepper */
     .rag-card {
       background: var(--rag-bg);
-      border: 1.5px solid var(--yellow);
+      border: 1.5px solid var(--cyan);
       border-radius: var(--radius);
       padding: 0.85rem 0.95rem;
       margin-bottom: 0.85rem;
@@ -587,7 +750,7 @@
       background: var(--surface);
       border: 1px solid var(--border-strong);
     }
-    .rag-card.loading { box-shadow: 0 0 22px rgba(250, 204, 21, 0.16); }
+    .rag-card.loading { box-shadow: 0 0 22px rgba(34, 211, 238, 0.18); }
 
     .rag-query-line {
       font-size: 0.94rem;
@@ -604,14 +767,58 @@
       color: var(--gray);
       white-space: pre-wrap;
     }
+    .chat-bot-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.45rem;
+      align-self: flex-start;
+      max-width: 92%;
+    }
+    .chat-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1.5px solid var(--cyan);
+      background: var(--surface);
+    }
+    .chat-avatar-fallback {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1.5px solid var(--cyan);
+      background: var(--cyan-dim);
+      font-size: 1rem;
+    }
+    .chat-thread {
+      display: none;
+      flex-direction: column;
+      gap: 0.55rem;
+      margin: 0.25rem 0;
+      padding: 0.15rem 0.1rem;
+      max-height: none;
+      overflow-y: visible;
+    }
+    .rag-answer-section .rag-body.chat-msg.bot {
+      max-width: 88%;
+      margin-top: 0.2rem;
+    }
     .rag-answer-section {
       margin-top: 0.5rem;
       padding-top: 0.55rem;
-      border-top: 1px solid rgba(250, 204, 21, 0.2);
+      border-top: 1px solid rgba(34, 211, 238, 0.22);
     }
 
-    .rag-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
-    .rag-steps { display: flex; align-items: center; gap: 0.38rem; flex-wrap: wrap; margin-bottom: 0.5rem; font-family: var(--mono); font-size: 0.71rem; }
+    .rag-head { display: flex; align-items: center; justify-content: flex-start; gap: 0.6rem; flex-wrap: nowrap; margin-bottom: 0.5rem; }
+    .rag-head:has(#ragExtraBadges:empty):has(#ragDateBadge:empty) { display: none; }
+    .rag-steps { display: flex; flex-direction: column; align-items: flex-start; gap: 0.28rem; font-family: var(--mono); font-size: 0.7rem; }
+    .rag-step-row { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+    .rag-step-group { color: var(--gray); font-weight: 600; min-width: 7.4rem; }
 
     .rag-step {
       display: inline-flex; align-items: center; gap: 0.28rem;
@@ -619,13 +826,15 @@
       background: var(--step-bg); border: 1px solid var(--border);
       color: var(--gray-dim); transition: all 0.2s ease;
     }
-    .rag-step.active { border-color: var(--yellow); color: var(--yellow); background: var(--yellow-dim); }
-    .rag-step.done { border-color: rgba(250, 204, 21, 0.35); color: var(--text); background: rgba(250, 204, 21, 0.08); }
+    .rag-step.active { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+    .rag-step.done { border-color: rgba(34, 211, 238, 0.38); color: var(--text); background: rgba(34, 211, 238, 0.08); }
+    .pill.cyan { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+    .pill.red { border-color: rgba(255, 0, 51, 0.45); color: var(--yt); background: var(--yt-dim); }
 
     .spin {
       width: 9px; height: 9px;
-      border: 1.8px solid rgba(250, 204, 21, 0.25);
-      border-top-color: var(--yellow);
+      border: 1.8px solid rgba(34, 211, 238, 0.25);
+      border-top-color: var(--cyan);
       border-radius: 50%; display: inline-block;
       animation: spin 0.75s linear infinite;
     }
@@ -637,24 +846,28 @@
     .rag-progress-track { width: 100%; height: 5px; background: var(--black); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
     .rag-progress-fill {
       height: 100%; width: 0%;
-      background: linear-gradient(90deg, #ca8a04, var(--yellow), #fef08a);
+      background: linear-gradient(90deg, #0891b2, var(--cyan), #67e8f9);
       background-size: 200% 100%;
       animation: shimmer-bar 1.8s linear infinite;
       transition: width 0.25s ease;
     }
     @keyframes shimmer-bar { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-    .skeleton-lines { display: flex; flex-direction: column; gap: 0.42rem; padding: 0.15rem 0; }
+    .skeleton-lines { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 200px; min-height: 20px; padding: 0; }
     .skel-line {
-      height: 11px; border-radius: 6px;
-      background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(250,204,21,0.16) 50%, rgba(255,255,255,0.05) 75%);
+      height: 7px; border-radius: 6px;
+      background: linear-gradient(90deg, rgba(34,211,238,0.06) 25%, rgba(34,211,238,0.24) 50%, rgba(34,211,238,0.06) 75%);
       background-size: 200% 100%;
       animation: shimmer-bar 1.4s ease-in-out infinite;
+    }
+    html[data-theme="light"] .skel-line {
+      background: linear-gradient(90deg, rgba(8,145,178,0.08) 25%, rgba(8,145,178,0.28) 50%, rgba(8,145,178,0.08) 75%);
+      background-size: 200% 100%;
     }
 
     .rag-body { font-size: 0.88rem; color: var(--white); white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
     .stream-cursor {
-      display: inline-block; width: 8px; height: 1em; background: var(--yellow);
+      display: inline-block; width: 8px; height: 1em; background: var(--cyan);
       vertical-align: -2px; margin-left: 2px; border-radius: 2px;
       animation: blink 0.8s steps(2, start) infinite;
     }
@@ -677,10 +890,130 @@
       margin-bottom: 0.62rem;
       transition: border-color 0.12s ease, background 0.12s ease;
     }
-    .result-card:hover, .result-card.hovered { background: var(--card-hover); border-color: var(--yellow); }
-    .result-card.filter-kept { border-left: 3px solid var(--yellow); }
-    .result-card.filter-dropped { opacity: 0.5; }
-    .result-card.filter-dropped:hover { opacity: 0.92; }
+    .result-card.src-ancap { border-left: 3px solid var(--yellow); }
+    .result-card.src-article { border-left: 3px solid var(--orange); }
+    .result-card.src-anag { border-left: 3px solid var(--gray); }
+    .result-card.src-yt { border-left: 3px solid var(--yt); }
+    .result-card:hover, .result-card.hovered { background: var(--card-hover); border-color: rgba(250, 204, 21, 0.55); }
+    .result-card.src-article:hover, .result-card.src-article.hovered { border-color: rgba(249, 115, 22, 0.55); }
+    .result-card.src-anag:hover, .result-card.src-anag.hovered { border-color: rgba(161, 161, 170, 0.55); }
+    .result-card.src-yt:hover, .result-card.src-yt.hovered { border-color: rgba(255, 0, 51, 0.55); }
+    .result-card.filter-kept { border-left-width: 4px; box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.16); }
+    .result-card.filter-dropped { opacity: 0.42; }
+    .result-card.filter-dropped:hover, .result-card.filter-dropped.hovered { opacity: 0.65; }
+
+    .nearest-divider {
+      display: none;
+      align-items: center;
+      gap: 0.65rem;
+      margin: 0.25rem 0 0.7rem;
+      color: var(--gray);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .nearest-divider.visible { display: flex; }
+    .nearest-divider::before,
+    .nearest-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    #searchBtn { min-width: 92px; text-align: center; }
+
+    #helpModal {
+      position: fixed; inset: 0; z-index: 60;
+      background: var(--modal-bg);
+      display: none; align-items: center; justify-content: center; padding: 1.25rem;
+    }
+    #helpModal.open { display: flex; }
+    .help-card {
+      max-width: 780px; width: 100%; max-height: 85vh; overflow-y: auto;
+      background: var(--card); border: 1px solid var(--border-strong);
+      border-radius: 14px; padding: 1.6rem 1.85rem; color: var(--text);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .help-card h2 { font-size: 1.65rem; color: var(--white); margin-bottom: 0.85rem; }
+    .help-card h3 { font-size: 1.29rem; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.05em; margin: 1.2rem 0 0.5rem; }
+    .help-card ul { padding-left: 1.4rem; font-size: 1.28rem; line-height: 1.55; color: var(--text-muted); }
+    .help-card li { margin-bottom: 0.45rem; }
+    .help-card .pill { font-size: 1.05rem; padding: 0.3rem 0.7rem; }
+    .help-card #closeHelpBtn { font-size: 1.08rem; padding: 0.42rem 0.85rem; }
+
+    #ytModal {
+      position: fixed; inset: 0; z-index: 65;
+      background: var(--modal-bg);
+      display: none; align-items: center; justify-content: center; padding: 1.25rem;
+    }
+    #ytModal.open { display: flex; }
+    .yt-card {
+      max-width: 960px; width: 100%;
+      background: var(--card); border: 1.5px solid var(--yt);
+      border-radius: 14px; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      display: flex; flex-direction: column;
+    }
+    .yt-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+      padding: 0.65rem 0.95rem; border-bottom: 1px solid var(--border); background: var(--surface);
+    }
+    .yt-player-wrap {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+    }
+    .yt-player-wrap iframe {
+      position: absolute; inset: 0; width: 100%; height: 100%; border: none;
+    }
+
+    #chatModal {
+      position: fixed; inset: 0; z-index: 60;
+      background: var(--modal-bg);
+      display: none; align-items: center; justify-content: center; padding: 1.25rem;
+    }
+    #chatModal.open { display: flex; }
+    .chat-card {
+      max-width: 640px; width: 100%; height: 72vh; max-height: 680px;
+      background: var(--card); border: 1px solid var(--border-strong);
+      border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .chat-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface);
+    }
+    .chat-messages {
+      flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem;
+    }
+    .chat-msg {
+      max-width: 82%; padding: 0.6rem 0.85rem; border-radius: 12px;
+      font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+    }
+    .chat-msg.user {
+      align-self: flex-end; background: var(--cyan-dim); color: var(--white);
+      border: 1px solid var(--cyan);
+    }
+    .chat-msg.bot {
+      align-self: flex-start; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .chat-form {
+      display: flex; gap: 0.5rem; padding: 0.75rem 1rem;
+      border-top: 1px solid var(--border); background: var(--surface);
+    }
+    .chat-form input {
+      flex: 1; background: var(--bg); color: var(--white);
+      border: 1px solid var(--border-strong); border-radius: 10px;
+      padding: 0.55rem 0.8rem; font-size: 0.88rem; outline: none;
+    }
+    .chat-form input:focus { border-color: var(--cyan); }
+
+    .embed-viewer { display: none; flex-direction: column; flex: 1; min-height: 0; background: var(--bg); }
+    .embed-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+      padding: 0.5rem 0.9rem; border-bottom: 1px solid var(--border); background: var(--surface);
+    }
+    .embed-frame { width: 100%; flex: 1; border: none; background: #ffffff; }
 
     .res-head { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.38rem; }
     .res-badges { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
@@ -745,10 +1078,23 @@
       flex-wrap: wrap;
     }
 
-    .reader-tabs button.active {
-      background: var(--yellow);
-      color: var(--black);
+    #tabAncap.active,
+    #tabAncap:hover {
+      background: var(--yellow-dim);
+      color: var(--yellow);
       border-color: var(--yellow);
+    }
+    #tabAnag.active,
+    #tabAnag:hover {
+      background: var(--gray-bg);
+      color: var(--text);
+      border-color: var(--gray);
+    }
+    #tabArticles.active,
+    #tabArticles:hover {
+      background: var(--orange-dim);
+      color: var(--orange);
+      border-color: var(--orange);
     }
 
     .reader-body {
@@ -803,7 +1149,11 @@
       cursor: pointer;
     }
     .toc-sub:hover { color: var(--white); background: rgba(255,255,255,0.05); }
-    .toc-sub.active { color: var(--black); background: var(--yellow); font-weight: 700; }
+    .toc-sub.active { color: var(--yellow-ink); background: var(--yellow); font-weight: 700; }
+    #readerModal[data-book="anag"] .toc-ch-title { color: var(--gray); }
+    #readerModal[data-book="anag"] .toc-ch-title:hover { background: var(--gray-bg); }
+    #readerModal[data-book="anag"] .toc-ch-title.active { background: var(--gray-bg); color: var(--white); }
+    #readerModal[data-book="anag"] .toc-sub.active { color: var(--white); background: var(--gray-btn-bg); border: 1px solid var(--gray); }
 
     .reader-content {
       overflow-y: auto;
@@ -863,6 +1213,13 @@
       color: var(--white);
       box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.22);
     }
+    #readerModal[data-book="anag"] .reader-book-label,
+    #readerModal[data-book="anag"] .reader-h2 { color: var(--gray); }
+    #readerModal[data-book="anag"] .reader-para.highlighted {
+      background: var(--gray-bg);
+      border-left-color: var(--gray);
+      box-shadow: inset 0 0 0 1px rgba(161, 161, 170, 0.28);
+    }
 
     .reader-nav {
       display: flex;
@@ -895,126 +1252,33 @@
     .art-date { font-family: var(--mono); font-size: 0.74rem; color: var(--gray); flex-shrink: 0; }
 
     .muted { color: var(--gray); font-size: 0.82rem; }
+
+    /* Library modal 1.3x text scale */
+    #readerModal .reader-tabs button,
+    #readerModal button.sm,
+    #readerModal .btn-link.sm,
+    #readerModal .pill,
+    #readerModal input,
+    #readerModal .muted { font-size: 1rem; }
+    #readerModal .toc-ch-title { font-size: 1.06rem; }
+    #readerModal .toc-sub { font-size: 1rem; }
+    #readerModal .reader-book-label { font-size: 0.98rem; }
+    #readerModal .reader-h1 { font-size: 2.05rem; }
+    #readerModal .reader-h2 { font-size: 1.42rem; }
+    #readerModal .reader-prose { font-size: 1.3rem; }
+    #readerModal .art-row span { font-size: 1.14rem !important; }
+    #readerModal .art-date { font-size: 0.96rem !important; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <div class="ancap-flag" title="Ancap Vector DB"></div>
-      <div class="brand-title">ANCAP <span>VECTORS</span></div>
+    <div></div>
+    <div class="brand-title">Ask <span>URZA(bot)</span></div>
+    <div class="header-actions" style="justify-self:end;">
+      <button type="button" id="helpBtn" title="How to use Ask URZA(bot)">?</button>
+      <button type="button" id="themeToggleBtn" title="Toggle light / dark mode" aria-label="Toggle light / dark mode">☀</button>
     </div>
-
-    <form class="search-bar" id="searchForm">
-      <input
-        id="queryInput"
-        type="text"
-        autocomplete="off"
-        placeholder="Ask or search by meaning (Czech or English, e.g. Proč selhává centrální plánování?)..."
-      />
-
-      <div class="header-actions">
-        <div class="k-box" title="Number of nearest neighbors">
-          <label for="kInput">K</label>
-          <button type="button" class="k-step-btn" id="kDecBtn" aria-label="Decrease K">−</button>
-          <input id="kInput" type="number" min="1" max="50" value="8" />
-          <button type="button" class="k-step-btn" id="kIncBtn" aria-label="Increase K">+</button>
-        </div>
-
-        <div class="lang-toggle" role="group" aria-label="Text language" title="Switch displayed text & AI answer language">
-          <button type="button" id="langBtnCs" class="active" data-lang="cs">CS</button>
-          <button type="button" id="langBtnEn" data-lang="en">EN</button>
-        </div>
-
-        <button type="submit" class="gray-solid" id="searchBtn">Search</button>
-        <button type="button" class="primary" id="askAiBtn" title="Search + answer as Urza">Ask AI</button>
-        <button type="button" class="yellow-btn" id="openReaderBtn" title="Read full books & browse Urza articles">Library</button>
-        <button type="button" id="advBtn"><span class="dot" id="advDot" style="background:var(--gray-dim);"></span>Advanced</button>
-        <button type="button" id="themeToggleBtn" title="Toggle light / dark mode" aria-label="Toggle light / dark mode">☀</button>
-      </div>
-    </form>
   </header>
-
-  <section id="advDrawer">
-    <div class="adv-grid">
-      <div class="ctrl">
-        <label for="metricSel">Metric</label>
-        <select id="metricSel">
-          <option value="ip" selected>Inner Product (&lt;#&gt;)</option>
-          <option value="cosine">Cosine (&lt;=&gt;)</option>
-          <option value="l2">L2 (&lt;-&gt;)</option>
-        </select>
-      </div>
-
-      <div class="ctrl">
-        <label for="efInput">ef_search</label>
-        <div class="range-wrap">
-          <input id="efInput" class="sleek-slider" type="range" min="10" max="200" step="2" value="64" />
-          <span class="range-val" id="efVal">64</span>
-        </div>
-      </div>
-
-      <div class="ctrl">
-        <label>Sources</label>
-        <span class="chip active ancap" data-cat="ancap">Anarchokapitalismus</span>
-        <span class="chip active anag" data-cat="anag">Anarchoagorismus</span>
-        <span class="chip active article" data-cat="article">Articles</span>
-      </div>
-
-      <div class="ctrl">
-        <label for="langSel">Display</label>
-        <select id="langSel">
-          <option value="cs" selected>Czech</option>
-          <option value="en">English</option>
-          <option value="both">CS + EN</option>
-        </select>
-      </div>
-
-      <div class="ctrl">
-        <label for="ragChunksInput">RAG chunks</label>
-        <div class="range-wrap">
-          <input id="ragChunksInput" class="sleek-slider" type="range" min="1" max="8" step="1" value="6" />
-          <span class="range-val" id="ragChunksVal">6</span>
-        </div>
-      </div>
-
-      <div class="ctrl">
-        <label for="maxTokInput">Max tokens</label>
-        <div class="range-wrap">
-          <input id="maxTokInput" class="sleek-slider" type="range" min="64" max="1024" step="32" value="256" />
-          <span class="range-val" id="maxTokVal">256</span>
-        </div>
-      </div>
-
-      <label class="check" title="Use Jina-Reranker-v2-base-multilingual Q8 to score &amp; drop off-topic chunks before answering">
-        <input type="checkbox" id="llmFilterChk" checked /> Jina Reranker filter
-      </label>
-
-      <label class="check" title="Use 'task: search result | query: ' prefix for EmbeddingGemma 2">
-        <input type="checkbox" id="usePrefixChk" checked /> Gemma prefix
-      </label>
-
-      <label class="check">
-        <input type="checkbox" id="exclTitleChk" /> Exclude same title
-      </label>
-
-      <label class="check">
-        <input type="checkbox" id="showSqlChk" /> Show SQL
-      </label>
-    </div>
-
-    <div class="adv-models-bar">
-      <span class="adv-models-label">Models &amp; Index</span>
-      <div class="status-pills">
-        <span class="pill yellow" id="countPill">...</span>
-        <span class="pill" id="embedPill">Gemma2 ...</span>
-        <span class="pill" id="filterPill">Jina ...</span>
-        <span class="pill" id="llmPill">LLM ...</span>
-        <span class="pill">2D PCA • EmbeddingGemma 2</span>
-      </div>
-    </div>
-
-    <pre id="sqlPreview" class="sql-preview"></pre>
-  </section>
 
   <div id="banner"></div>
 
@@ -1024,6 +1288,12 @@
       <canvas id="mapCanvas"></canvas>
 
       <div class="map-hud-top">
+        <div class="map-hud-group" style="flex-wrap:wrap;">
+          <span class="chip active ancap" data-cat="ancap">Anarchokapitalismus</span>
+          <span class="chip active anag" data-cat="anag">Anarchoagorismus</span>
+          <span class="chip active article" data-cat="article">Articles</span>
+          <span class="chip active yt" data-cat="yt">Transcripts</span>
+        </div>
         <div class="map-hud-group">
           <button type="button" class="sm" id="resetZoomBtn">Reset View</button>
           <button type="button" class="sm yellow-btn" id="randomDotBtn">Random Point</button>
@@ -1034,7 +1304,8 @@
         <span class="legend-item"><span class="dot" style="background:var(--yellow);"></span>Anarchokapitalismus</span>
         <span class="legend-item"><span class="dot" style="background:var(--gray);"></span>Anarchoagorismus</span>
         <span class="legend-item"><span class="dot" style="background:var(--orange);"></span>Articles</span>
-        <span class="legend-item"><span class="dot" style="background:var(--white);box-shadow:0 0 6px var(--yellow);"></span>Query</span>
+        <span class="legend-item"><span class="dot" style="background:var(--yt);"></span>Transcripts</span>
+        <span class="legend-item"><span class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan);"></span>Query</span>
         <span style="color:var(--gray-dim);">Scroll: zoom • Drag: pan • Click: neighbors</span>
       </div>
 
@@ -1043,54 +1314,168 @@
 
     <div class="split-handle" id="splitHandle" title="Drag to resize panels"></div>
 
-    <!-- Right: AI Answer + Nearest Neighbors -->
+    <!-- Right: Search / Chat (top) + Nearest Chunks (bottom) -->
     <section class="results-pane">
       <div class="results-topbar">
-        <strong id="resultsHeading" style="font-size:0.9rem;color:var(--white);">Nearest Neighbors</strong>
-        <span class="pill" id="timingPill">Ready</span>
-      </div>
-
-      <div class="results-scroll" id="resultsScroll">
-        <div id="ragCard" class="rag-card">
-          <div class="rag-head">
-            <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
-              <span class="pill gray" id="ragModelLabel">SEARCH</span>
-              <span class="pill" id="ragMsPill">Ready</span>
-              <span id="ragExtraBadges" style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"></span>
-            </div>
-            <div style="display:flex;align-items:center;gap:0.35rem;">
-              <span id="ragHeadActions"></span>
-              <button type="button" class="sm yellow-btn" id="stopRagBtn" style="display:none;">Stop</button>
-            </div>
+        <div class="rag-steps" id="ragSteps">
+          <div class="rag-step-row">
+            <span class="rag-step-group">Database Search</span>
+            <span class="rag-step" id="stepEmbed">1. Embed</span>
+            <span class="rag-step" id="stepSearch">2. pg</span>
           </div>
-          <div id="ragQueryLine" class="rag-query-line"></div>
-          <div id="ragAnswerSection" class="rag-answer-section" style="display:none;">
-            <div class="rag-steps" id="ragSteps">
-              <span class="rag-step" id="stepEmbed">1. Embed</span>
-              <span class="rag-step" id="stepSearch">2. Search</span>
-              <span class="rag-step" id="stepFilter">3. Filter</span>
-              <span class="rag-step" id="stepRead">4. Reading</span>
-              <span class="rag-step" id="stepStream">5. Responding</span>
-            </div>
-            <div class="rag-progress-wrap" id="ragProgressWrap">
-              <div class="rag-progress-meta">
-                <span id="ragPhaseText">Reading Urza's excerpts...</span>
-                <span id="ragElapsed">0ms</span>
-              </div>
-              <div class="rag-progress-track">
-                <div class="rag-progress-fill" id="ragProgressFill"></div>
-              </div>
-            </div>
-            <div id="ragBody" class="rag-body"></div>
+          <div class="rag-step-row">
+            <span class="rag-step-group">AI Response</span>
+            <span class="rag-step" id="stepFilter">3. Rerank</span>
+            <span class="rag-step" id="stepRead">4. Reading</span>
+            <span class="rag-step" id="stepStream">5. Responding</span>
           </div>
         </div>
+      </div>
+
+      <div class="results-settings-bar">
+        <div class="mode-switch" role="tablist" aria-label="Mode">
+          <button type="button" id="modeSearchBtn" class="active" role="tab" aria-selected="true">Search</button>
+          <button type="button" id="modeChatBtn" role="tab" aria-selected="false">Chat</button>
+        </div>
+
+        <div class="k-box" title="Number of nearest neighbors (1–64)">
+          <label for="kInput">K</label>
+          <button type="button" class="k-step-btn" id="kDecBtn" aria-label="Decrease K">−</button>
+          <input id="kInput" type="number" min="4" max="1000" value="8" />
+          <button type="button" class="k-step-btn" id="kIncBtn" aria-label="Increase K">+</button>
+        </div>
+
+        <div class="lang-toggle" role="group" aria-label="Text language" title="Switch displayed text & AI answer language">
+          <button type="button" id="langBtnCs" class="active" data-lang="cs">CS</button>
+          <button type="button" id="langBtnEn" data-lang="en">EN</button>
+        </div>
+
+        <button type="button" class="yellow-btn" id="openReaderBtn" title="Read full books & browse Urza articles">Library</button>
+        <button type="button" id="swapColsBtn" title="Swap left and right columns">⇄</button>
+      </div>
+
+      <div class="pane-top" id="paneTop">
+        <form class="search-bar" id="searchForm" style="min-width:0;max-width:none;width:100%;">
+          <input
+            id="queryInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Search by meaning (Czech or English, e.g. Proč selhává centrální plánování?)..."
+          />
+          <button type="submit" class="gray-solid" id="searchBtn">Search</button>
+        </form>
+
+        <div id="ragCard" class="rag-card" style="margin-bottom:0;">
+          <div class="rag-head">
+            <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;min-width:0;">
+              <span class="pill gray" id="ragModelLabel" style="display:none;">SEARCH</span>
+              <span id="ragExtraBadges" style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"></span>
+            </div>
+            <span id="ragDateBadge" class="art-date" style="font-size:0.92rem;white-space:nowrap;flex-shrink:0;"></span>
+          </div>
+          <div class="rag-scroll-area" id="ragScrollArea">
+            <div id="ragQueryLine" class="rag-query-line"></div>
+            <div id="ragHeadActions" style="display:flex;align-items:center;gap:0.35rem;margin-top:0.15rem;"></div>
+            <div id="chatHistoryBox" class="chat-thread"></div>
+            <div id="ragBotRow" class="chat-bot-row" style="display:none;">
+              <img id="ragBotAvatar" class="chat-avatar" src="/assets/robourza_yapping.gif" alt="RoboUrza" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+              <span id="ragBotAvatarFallback" class="chat-avatar-fallback" style="display:none;">🤖</span>
+              <div id="ragBody" class="rag-body chat-msg bot" style="max-width:100%;"></div>
+            </div>
+          </div>
+          <div id="ragAnswerSection" class="rag-answer-section" style="display:none;">
+            <div id="chatFollowupRow" style="display:none;gap:0.45rem;align-items:center;">
+              <input id="chatFollowupInput" type="text" placeholder="Ask Urza a question..." style="flex:1;min-width:120px;background:var(--bg-elev);color:var(--fg);border:1px solid var(--border);" />
+              <button type="button" class="cyan-btn" id="chatSendBtn">Send</button>
+              <button type="button" class="sm" id="chatResetBtn" title="Clear chat history">New Chat</button>
+              <span class="pill" id="chatCountPill" title="Sliding window: max 8 user queries (16 messages)">0/8</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane-bottom" id="resultsScroll">
+        <div id="nearestDivider" class="nearest-divider" style="margin-top:0;"><span>Nearest 8 chunks</span></div>
 
         <div id="resultsList" class="muted">
-          Type a query above to embed &amp; search, click Ask AI for a concise answer, click Library to read books, or click any dot on the 2D map.
+          Type a query above to embed &amp; search, switch to Chat to talk with Urza, click Library to read books, or click any dot on the 2D map.
         </div>
       </div>
     </section>
   </main>
+
+  <!-- Chat Placeholder Modal -->
+  <div id="chatModal" aria-modal="true" role="dialog">
+    <div class="chat-card">
+      <div class="chat-head">
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <strong style="font-size:0.95rem;color:var(--white);">Chat</strong>
+          <span class="pill cyan">Placeholder</span>
+        </div>
+        <button type="button" class="sm cyan-btn" id="closeChatBtn">Close (Esc)</button>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-msg bot">Chat placeholder ready. Send a message to test!</div>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" autocomplete="off" placeholder="Write a message..." />
+        <button type="submit" class="cyan-btn">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Embedded YouTube Video Modal -->
+  <div id="ytModal" aria-modal="true" role="dialog">
+    <div class="yt-card">
+      <div class="yt-head">
+        <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;flex:1;">
+          <span class="pill red" id="ytTimePill">0:00</span>
+          <strong id="ytModalTitle" style="font-size:0.9rem;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></strong>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.45rem;flex-shrink:0;">
+          <a id="ytExtLink" class="btn-link sm red-btn" href="#" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>
+          <button type="button" class="sm" id="closeYtBtn">Close (Esc)</button>
+        </div>
+      </div>
+      <div class="yt-player-wrap">
+        <iframe id="ytPlayerFrame" title="YouTube Player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" aria-modal="true" role="dialog">
+    <div class="help-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+        <h2>How to use Ask URZA(bot)</h2>
+        <button type="button" class="sm yellow-btn" id="closeHelpBtn">Close (Esc)</button>
+      </div>
+      <h3>Corpus &amp; Active Models</h3>
+      <div class="status-pills" style="margin:0.35rem 0 0.75rem;">
+        <span class="pill yellow" id="countPill">...</span>
+        <span class="pill" id="embedPill">EmbeddingGemma 2</span>
+        <span class="pill" id="filterPill">mmBERT-small</span>
+        <span class="pill" id="llmPill">LLM ...</span>
+      </div>
+      <h3>Modes &amp; Layout</h3>
+      <ul>
+        <li><strong>Search:</strong> Embeds your query and retrieves the nearest <em>K</em> chunks from Urza's books and articles.</li>
+        <li><strong>Chat:</strong> Runs multi-turn RAG (up to 8 turns) and deduplicates chunks already in the conversation.</li>
+        <li><strong>2D Vector Map &amp; Split View:</strong> Scroll to zoom, drag to pan, and click any dot to inspect its nearest neighbors. Colors: <strong>cyan</strong> (Query), <strong>yellow</strong> (Anarchokapitalismus), <strong>gray</strong> (Anarchoagorismus), <strong>orange</strong> (Articles), <strong>red</strong> (Transcripts). Drag the divider to resize panes or click <strong>⇄</strong> to swap columns.</li>
+        <li><strong>K:</strong> Sets how many nearest chunks are retrieved (reusing the cached query embedding).</li>
+        <li><strong>CS / EN:</strong> Switches excerpt and AI answer language between Czech and English.</li>
+        <li><strong>Library:</strong> Opens full book chapters and embedded <code>urza.cz</code> articles.</li>
+      </ul>
+      <h3>Pipeline &amp; Performance</h3>
+      <ol style="padding-left:1.2rem;font-size:0.85rem;line-height:1.55;color:var(--text-muted);">
+        <li style="margin-bottom:0.35rem;"><strong>1. Embed:</strong> <code>EmbeddingGemma 2</code> (<code>Q8_0</code>, 768d) on Vulkan GPU encodes the query with the search prefix, L2-normalizes it, and caches recent queries (128-entry LRU, 0ms on hits).</li>
+        <li style="margin-bottom:0.35rem;"><strong>2. pg (Vector Search):</strong> PostgreSQL + <code>pgvector</code> searches <code>halfvec(768)</code> (FP16) vectors via <strong>HNSW</strong> (<code>m=16</code>, <code>ef_search=64</code>) using <strong>Inner Product (<code>&lt;#&gt;</code>)</strong> across separate CS/EN indexes.</li>
+        <li style="margin-bottom:0.35rem;"><strong>3. Rerank:</strong> <code>mmBERT-small</code> (<code>multilingual-reranker-small-v1.2</code>, <code>Q8_0</code>) on Vulkan GPU cross-encodes candidate chunks in batches and keeps only relevant excerpts above the adaptive threshold.</li>
+        <li style="margin-bottom:0.35rem;"><strong>4. Reading (Prefill):</strong> Local <code>Gemma 4</code> (<code>E2B</code> / <code>E4B</code>, <code>Q4</code> quant) on CPU evaluates the system prompt and passing chunks into the KV cache (<code>cache_prompt</code>; <strong>Overlap prefill</strong> warms Slot 0 while GPU reranks).</li>
+        <li style="margin-bottom:0.35rem;"><strong>5. Responding:</strong> Streams the grounded CS/EN answer token-by-token over SSE, reusing the KV cache across follow-up turns.</li>
+      </ol>
+    </div>
+  </div>
 
   <!-- Full-Book Reader & Articles Directory Modal -->
   <div id="readerModal" aria-modal="true" role="dialog">
@@ -1098,7 +1483,7 @@
       <div class="reader-tabs">
         <button type="button" class="sm active" id="tabAncap">Book: Anarchokapitalismus</button>
         <button type="button" class="sm" id="tabAnag">Book: Anarchoagorismus</button>
-        <button type="button" class="sm" id="tabArticles">Articles (urza.cz ↗)</button>
+        <button type="button" class="sm" id="tabArticles">Articles (urza.cz)</button>
       </div>
       <div style="display:flex;align-items:center;gap:0.5rem;">
         <div class="lang-toggle" title="Switch reading language">
@@ -1123,7 +1508,7 @@
         <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:0.9rem;flex-wrap:wrap;">
           <input id="artFilterInput" class="filter-inp" type="text" placeholder="Filter articles by title..." style="flex:1;min-width:200px;" />
           <span class="pill yellow" id="artCountPill">...</span>
-          <span class="muted">Clicking any article redirects to stoky.urza.cz</span>
+          <span class="muted">Click any article to read it embedded below</span>
         </div>
         <div id="articlesList"></div>
         <div style="display:flex;justify-content:center;gap:0.6rem;margin-top:1rem;">
@@ -1133,6 +1518,17 @@
         </div>
       </div>
     </div>
+
+    <div class="embed-viewer" id="readerArticleEmbed">
+      <div class="embed-toolbar">
+        <div style="display:flex;align-items:center;gap:0.6rem;min-width:0;flex:1;">
+          <button type="button" class="sm" id="embedBackBtn">&larr; Back</button>
+          <span id="embedTitle" style="font-weight:600;font-size:0.86rem;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+        </div>
+        <a id="embedExtLink" class="btn-link sm orange-btn" href="#" target="_blank" rel="noopener noreferrer">Open ↗</a>
+      </div>
+      <iframe id="urzaArticleFrame" class="embed-frame" title="Embedded Urza Article"></iframe>
+    </div>
   </div>
 
   <script>
@@ -1140,16 +1536,20 @@
       metric: "ip",
       k: 8,
       efSearch: 64,
-      categories: new Set(["ancap", "anag", "article"]),
+      categories: new Set(["ancap", "anag", "article", "yt"]),
       lang: "cs",
-      ragChunks: 6,
-      maxTokens: 256,
+      ragChunks: 64,
+      maxTokens: 128,
       llmFilter: true,
+      reranker: "mmbert",
+      prewarm: true,
+      chatHistory: [],
       usePrefix: true,
       excludeSameTitle: false,
-      showSql: false,
+      lastEmbedKey: null,
 
       mapPoints: null,
+      mapCache: {},
       transform: { x: 0, y: 0, scale: 1 },
       queryPos: null,
       queryChunkId: null,
@@ -1172,12 +1572,47 @@
       artTotal: 0,
     };
 
-    const CAT_NAMES = ["ancap", "anag", "article"];
-    const CAT_LABELS = { ancap: "Anarchokapitalismus", anag: "Anarchoagorismus", article: "Article" };
+    const CAT_NAMES = ["ancap", "anag", "article", "yt"];
+    const CAT_LABELS = { ancap: "Anarchokapitalismus", anag: "Anarchoagorismus", article: "Article", yt: "Transcript" };
     const CAT_COLORS = {
       0: "#facc15", // ancap   -> Yellow
       1: "#a1a1aa", // anag    -> Gray
       2: "#f97316", // article -> Orange
+      3: "#ff0033", // yt      -> YouTube Red
+    };
+
+    function formatYtQuestion(q) {
+      const words = String(q || "").trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return "";
+      return `Question: ${words.slice(0, 8).join(" ")}${words.length > 8 ? "…" : ""}`;
+    }
+
+    function ytQuestionInfo(q) {
+      const full = String(q || "").trim();
+      const words = full.split(/\s+/).filter(Boolean);
+      if (!words.length) return { short: "", full: "", truncated: false };
+      const truncated = words.length > 8;
+      return {
+        short: `Question: ${words.slice(0, 8).join(" ")}${truncated ? "…" : ""}`,
+        full: `Question: ${full}`,
+        truncated,
+      };
+    }
+
+    window.toggleYtQuestion = function(el, chunkId) {
+      const item = state.results.find(r => r.id === chunkId);
+      if (!item) return;
+      const raw = state.lang === "en" ? (item.q_en || item.q_cs) : (item.q_cs || item.q_en);
+      const info = ytQuestionInfo(raw);
+      if (!info.truncated) return;
+      const expanded = el.dataset.expanded === "1";
+      if (expanded) {
+        el.dataset.expanded = "0";
+        el.innerHTML = `${esc(info.short)}<span class="expand-hint">show more</span>`;
+      } else {
+        el.dataset.expanded = "1";
+        el.innerHTML = `${esc(info.full)}<span class="expand-hint">show less</span>`;
+      }
     };
 
     function esc(s) {
@@ -1243,23 +1678,36 @@
       return Math.max(0, Math.min(100, Math.round((1 - Math.min(score, 2) / 2) * 100)));
     }
 
+    function stripQuant(name) {
+      return String(name || "")
+        .replace(/-(it|qat|UD|Q\d[^-\s]*)/gi, "")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "")
+        .trim();
+    }
+
     function updateBackendPills() {
       const emb = state.backends.embeddinggemma_2;
       const embPill = document.getElementById("embedPill");
       if (emb && emb.online) {
         embPill.className = "pill yellow";
-        embPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>Gemma2 Q4`;
+        embPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>EmbeddingGemma 2`;
       } else {
         embPill.className = "pill";
-        embPill.innerHTML = `<span class="dot" style="background:var(--gray-dim);"></span>Gemma2 off`;
+        embPill.innerHTML = `<span class="dot" style="background:var(--gray-dim);"></span>EmbeddingGemma 2 off`;
       }
 
       const flt = state.backends.filter;
+      const rerankers = state.backends.rerankers || {};
       const fltPill = document.getElementById("filterPill");
       if (fltPill) {
-        if (flt && flt.online) {
+        const onlineNames = Object.values(rerankers).filter(r => r && r.online).map(r => stripQuant(r.name));
+        if (onlineNames.length > 0) {
           fltPill.className = "pill yellow";
-          fltPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>Jina Rerank Q8`;
+          fltPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>${esc(onlineNames.join(" + "))}`;
+        } else if (flt && flt.online) {
+          fltPill.className = "pill yellow";
+          fltPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>${esc(stripQuant(flt.name || "Rerank"))}`;
         } else {
           fltPill.className = "pill";
           fltPill.innerHTML = `<span class="dot" style="background:var(--gray-dim);"></span>Rerank off`;
@@ -1268,19 +1716,13 @@
 
       const llm = state.backends.llm;
       const llmPill = document.getElementById("llmPill");
-      const llmName = (llm && llm.name) ? llm.name.replace("-it", "") : "Gemma4";
+      const llmName = (llm && llm.name) ? stripQuant(llm.name) : "Gemma-4";
       if (llm && llm.online) {
         llmPill.className = "pill yellow";
         llmPill.innerHTML = `<span class="dot" style="background:var(--yellow);"></span>${esc(llmName)}`;
       } else {
         llmPill.className = "pill";
         llmPill.innerHTML = `<span class="dot" style="background:var(--gray-dim);"></span>LLM off`;
-      }
-
-      const advDot = document.getElementById("advDot");
-      if (advDot) {
-        const allUp = Boolean(emb?.online && flt?.online && llm?.online);
-        advDot.style.background = allUp ? "var(--yellow)" : "var(--gray-dim)";
       }
     }
 
@@ -1305,8 +1747,14 @@
         const btnCls = item.category === "ancap" ? "yellow-btn" : "";
         return `<button type="button" class="sm ${btnCls}" onclick="openChunkInReader('${esc(item.category)}', ${item.id})">Read in Book</button>`;
       }
+      if (item.category === "yt" && item.src && (item.src.startsWith("http://") || item.src.startsWith("https://"))) {
+        const title = state.lang === "en" ? (item.title_en || item.title_cs) : (item.title_cs || item.title_en);
+        const tSec = Number.isFinite(Number(item.time_sec)) ? Number(item.time_sec) : 0;
+        return `<button type="button" class="sm red-btn" data-url="${esc(item.src)}" data-title="${esc(title)}" data-time="${tSec}" onclick="openYtEmbed(this.dataset.url, this.dataset.title, Number(this.dataset.time))">Watch Video</button>`;
+      }
       if (item.src && (item.src.startsWith("http://") || item.src.startsWith("https://"))) {
-        return `<a class="btn-link sm orange-btn" href="${esc(item.src)}" target="_blank" rel="noopener noreferrer">Read on urza.cz ↗</a>`;
+        const title = state.lang === "en" ? (item.title_en || item.title_cs) : (item.title_cs || item.title_en);
+        return `<button type="button" class="sm orange-btn" data-url="${esc(item.src)}" data-title="${esc(title)}" onclick="openUrzaEmbed(this.dataset.url, this.dataset.title, false)">Read Article</button>`;
       }
       return "";
     }
@@ -1316,60 +1764,79 @@
       state.results = payload.results || [];
       state.queryPos = payload.query_pos || null;
 
-      const timing = payload.mode === "text"
-        ? `embed ${fmtTime(payload.embed_ms)} • pg ${fmtTime(payload.query_ms)}`
-        : `pg ${fmtTime(payload.query_ms)}`;
-      document.getElementById("timingPill").textContent = timing;
-      document.getElementById("timingPill").className = "pill yellow";
-
-      const sqlEl = document.getElementById("sqlPreview");
-      sqlEl.textContent = payload.sql || "";
-      sqlEl.classList.toggle("visible", state.showSql && !!payload.sql);
+      const stepsEl = document.getElementById("ragSteps");
+      if (stepsEl && !keepRag) {
+        stepsEl.style.display = "flex";
+        if (payload.mode === "text") {
+          setRagStep("stepEmbed", "done", `1. Embed (${fmtTime(payload.embed_ms)})`);
+        } else {
+          setRagStep("stepEmbed", "done", "1. Embed");
+        }
+        setRagStep("stepSearch", "done", `2. pg (${fmtTime(payload.query_ms)})`);
+        setRagStep("stepFilter", "", "3. Rerank");
+        setRagStep("stepRead", "", "4. Reading");
+        setRagStep("stepStream", "", "5. Responding");
+      }
 
       const ragCard = document.getElementById("ragCard");
       const modePill = document.getElementById("ragModelLabel");
-      const msPill = document.getElementById("ragMsPill");
       const extraBadges = document.getElementById("ragExtraBadges");
+      const dateBadge = document.getElementById("ragDateBadge");
       const headActions = document.getElementById("ragHeadActions");
       const queryLine = document.getElementById("ragQueryLine");
       const answerSec = document.getElementById("ragAnswerSection");
 
       if (!keepRag) {
+        if (typeof setPaneMode === "function") setPaneMode("search", { skipFocus: true });
         ragCard.classList.add("visible", "search-mode");
         ragCard.classList.remove("loading");
         answerSec.style.display = "none";
-        modePill.className = "pill gray";
-        modePill.textContent = "SEARCH";
-        msPill.textContent = timing;
+        document.getElementById("chatHistoryBox").style.display = "none";
+        queryLine.style.display = "block";
+        if (modePill) modePill.style.display = "none";
       }
 
       if (payload.mode === "text") {
         state.queryChunkId = null;
-        document.getElementById("resultsHeading").textContent = `Top ${state.results.length} Semantic Matches`;
         extraBadges.innerHTML = "";
+        if (dateBadge) dateBadge.textContent = "";
         headActions.innerHTML = "";
-        queryLine.innerHTML = `“${esc(payload.query)}”`;
+        queryLine.innerHTML = keepRag ? "" : `“${esc(payload.query)}”`;
+        queryLine.style.display = keepRag ? "none" : "block";
       } else if (payload.query_chunk) {
         const q = payload.query_chunk;
         state.queryChunkId = q.id;
-        document.getElementById("resultsHeading").textContent = `Top ${state.results.length} Neighbors of ${q.chunk_id || "#" + q.id}`;
-        const title = state.lang === "en" ? q.title_en : q.title_cs;
-        const txt = state.lang === "en" ? q.text_en : q.text_cs;
-        extraBadges.innerHTML = `<span class="pill yellow">${esc(q.chunk_id || "#" + q.id)}</span>${catPill(q.category)}`;
+        const title = state.lang === "en" ? (q.title_en || q.title_cs) : (q.title_cs || q.title_en);
+        const txt = state.lang === "en" ? (q.text_en || q.text_cs) : (q.text_cs || q.text_en);
+        const qSrcCls = q.category === "ancap" ? "yellow" : q.category === "article" ? "orange" : q.category === "yt" ? "red" : "gray";
+        extraBadges.innerHTML = `<span class="pill ${qSrcCls}">${esc(q.chunk_id || "#" + q.id)}</span>`;
+        if (dateBadge) {
+          const d = ((q.category === "article" || q.category === "yt") && q.date) ? String(q.date).slice(0, 10) : "";
+          dateBadge.textContent = d;
+        }
         headActions.innerHTML = sourceActionButton(q);
-        queryLine.innerHTML = `<div>${esc(title)}</div><div class="rag-chunk-preview">${esc(txt)}</div>`;
+        const qRawSel = q.category === "yt" ? String((state.lang === "en" ? (q.q_en || q.q_cs) : (q.q_cs || q.q_en)) || "").trim() : "";
+        const qSub = qRawSel ? `Question: ${qRawSel}` : "";
+        queryLine.innerHTML = `<div>${esc(title)}</div>${qSub ? `<div class="res-subtitle" style="color:var(--yt);margin-top:0.2rem;">${esc(qSub)}</div>` : ""}<div class="rag-chunk-preview">${esc(txt)}</div>`;
       } else {
         extraBadges.innerHTML = "";
+        if (dateBadge) dateBadge.textContent = "";
         headActions.innerHTML = "";
         queryLine.innerHTML = "";
         if (!keepRag) ragCard.classList.remove("visible");
       }
 
+      const divEl = document.getElementById("nearestDivider");
       const list = document.getElementById("resultsList");
       if (!state.results.length) {
+        if (divEl) divEl.classList.remove("visible");
         list.innerHTML = `<div class="muted">No vectors matched your active filters.</div>`;
         drawMap();
         return;
+      }
+      if (divEl) {
+        divEl.innerHTML = `<span>Nearest ${state.results.length} chunks</span>`;
+        divEl.classList.add("visible");
       }
 
       list.innerHTML = state.results.map(r => {
@@ -1379,8 +1846,12 @@
           : `${(r.score * 100).toFixed(1)}%`;
         const showCs = state.lang === "both" || state.lang === "cs";
         const showEn = state.lang === "both" || state.lang === "en";
-        const title = state.lang === "en" ? r.title_en : r.title_cs;
-        const sub = state.lang === "en" ? r.subtitle_en : r.subtitle_cs;
+        const title = state.lang === "en" ? (r.title_en || r.title_cs) : (r.title_cs || r.title_en);
+        const ytQRaw = r.category === "yt" ? (state.lang === "en" ? (r.q_en || r.q_cs) : (r.q_cs || r.q_en)) : "";
+        const ytQInfo = r.category === "yt" ? ytQuestionInfo(ytQRaw) : null;
+        const sub = r.category === "yt"
+          ? (ytQInfo ? ytQInfo.short : "")
+          : (state.lang === "en" ? r.subtitle_en : r.subtitle_cs);
         const csInfo = truncateWords(r.text_cs, 64);
         const enInfo = truncateWords(r.text_en, 64);
 
@@ -1391,15 +1862,20 @@
           ? `<div class="${showCs ? "res-text-en" : "res-text"}${enInfo.truncated ? " expandable" : ""}" data-expanded="0"${enInfo.truncated ? ` title="Click to show full text" onclick="toggleChunkText(this, ${r.id}, 'en')"` : ""}>${esc(enInfo.short)}${enInfo.truncated ? `<span class="expand-hint">show more</span>` : ""}</div>`
           : "";
 
+        const rankCls = r.category === "ancap" ? "yellow" : r.category === "article" ? "orange" : r.category === "yt" ? "red" : "gray";
+        const subHtml = sub
+          ? (r.category === "yt" && ytQInfo && ytQInfo.truncated
+              ? `<div class="res-subtitle expandable" data-expanded="0" style="color:var(--yt);cursor:pointer;" title="Click to show full question" onclick="toggleYtQuestion(this, ${r.id})">${esc(ytQInfo.short)}<span class="expand-hint">show more</span></div>`
+              : `<div class="res-subtitle"${r.category === "yt" ? ` style="color:var(--yt);"` : ""}>${esc(sub)}</div>`)
+          : "";
         return `
-          <article class="result-card" data-id="${r.id}"
+          <article class="result-card src-${esc(r.category)}" data-id="${r.id}"
             onmouseenter="setHoverResult(${r.id})"
             onmouseleave="setHoverResult(null)">
             <div class="res-head">
               <div class="res-badges">
-                <span class="pill yellow">#${r.rank}</span>
-                <span class="pill">${esc(r.chunk_id || "id " + r.id)}</span>
-                ${catPill(r.category)}
+                <span class="pill ${rankCls}">#${r.rank}</span>
+                <span class="pill ${rankCls}">${esc(r.chunk_id || "id " + r.id)}</span>
               </div>
               <div class="score-area">
                 <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
@@ -1407,7 +1883,7 @@
               </div>
             </div>
             <div class="res-title">${esc(title)}</div>
-            ${sub ? `<div class="res-subtitle">${esc(sub)}</div>` : ""}
+            ${subHtml}
             ${csHtml}
             ${enHtml}
             <div class="res-footer">
@@ -1430,10 +1906,17 @@
       const el = document.getElementById(id);
       if (!el) return;
       el.className = `rag-step ${status}`;
-      const prefix = status === "active"
-        ? `<span class="spin"></span>`
-        : status === "done" ? "✓ " : "";
-      el.innerHTML = `${prefix}${label}`;
+      if (status === "active") {
+        const existingLabel = el.querySelector(".rag-step-label");
+        if (el.querySelector(".spin") && existingLabel) {
+          existingLabel.textContent = label;
+          return;
+        }
+        el.innerHTML = `<span class="spin"></span><span class="rag-step-label">${esc(label)}</span>`;
+        return;
+      }
+      const prefix = status === "done" ? "✓ " : "";
+      el.textContent = `${prefix}${label}`;
     }
 
     function startMapPulse() {
@@ -1454,55 +1937,120 @@
       drawMap();
     }
 
-    async function runTextSearch(withRag = false) {
+    const BOT_AVATAR_GIFS = {
+      finding: "/assets/robourza_finding.gif",
+      reading: "/assets/robourza_reading.gif",
+      yapping: "/assets/robourza_yapping.gif",
+    };
+
+    function setBotAvatarState(phase) {
+      const img = document.getElementById("ragBotAvatar");
+      const fb = document.getElementById("ragBotAvatarFallback");
+      if (!img) return;
+      const src = BOT_AVATAR_GIFS[phase] || BOT_AVATAR_GIFS.yapping;
+      if (img.getAttribute("src") !== src) {
+        img.style.display = "block";
+        if (fb) fb.style.display = "none";
+        img.setAttribute("src", src);
+      }
+    }
+
+    function botAvatarHtml(phase = "yapping") {
+      const src = BOT_AVATAR_GIFS[phase] || BOT_AVATAR_GIFS.yapping;
+      return `<img class="chat-avatar" src="${src}" alt="RoboUrza" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" /><span class="chat-avatar-fallback" style="display:none;">🤖</span>`;
+    }
+
+    function renderChatHistory(pendingUserQuery = null) {
+      const box = document.getElementById("chatHistoryBox");
+      const row = document.getElementById("chatFollowupRow");
+      const pill = document.getElementById("chatCountPill");
+      if (!box || !row || !pill) return;
+      const hist = state.chatHistory || [];
+      pill.textContent = `${Math.floor(hist.length / 2)}/8`;
+      const parts = hist.map(m => {
+        const isUser = m.role === "user";
+        return isUser
+          ? `<div class="chat-msg user">${esc(m.content)}</div>`
+          : `<div class="chat-bot-row">${botAvatarHtml("yapping")}<div class="chat-msg bot" style="max-width:100%;">${formatRagHtml(m.content)}</div></div>`;
+      });
+      if (pendingUserQuery) {
+        parts.push(`<div class="chat-msg user">${esc(pendingUserQuery)}</div>`);
+      }
+      if (parts.length === 0) {
+        box.style.display = "none";
+        box.innerHTML = "";
+      } else {
+        box.style.display = "flex";
+        box.innerHTML = parts.join("");
+        const scrollArea = document.getElementById("ragScrollArea");
+        if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
+      }
+      row.style.display = (hist.length > 0 || pendingUserQuery || state.paneMode === "chat") ? "flex" : "none";
+    }
+
+    async function runTextSearch(withRag = false, keepChat = false) {
       const query = document.getElementById("queryInput").value.trim();
       if (!query) return;
+      if (withRag && !keepChat) {
+        state.chatHistory = [];
+        renderChatHistory();
+      }
+      const prevUserMsgs = (withRag && keepChat) ? state.chatHistory.filter(m => m.role === "user") : [];
+      const searchQuery = prevUserMsgs.length > 0
+        ? `${prevUserMsgs[prevUserMsgs.length - 1].content} ${query}`.slice(0, 400)
+        : query;
 
       if (state.ragAbort) { state.ragAbort.abort(); state.ragAbort = null; }
 
       const sBtn = document.getElementById("searchBtn");
-      const aiBtn = document.getElementById("askAiBtn");
-      const stopBtn = document.getElementById("stopRagBtn");
       const ragCard = document.getElementById("ragCard");
       const ragBody = document.getElementById("ragBody");
-      const ragMs = document.getElementById("ragMsPill");
-      const progWrap = document.getElementById("ragProgressWrap");
-      const progFill = document.getElementById("ragProgressFill");
-      const phaseTxt = document.getElementById("ragPhaseText");
-      const elapsedTxt = document.getElementById("ragElapsed");
 
+      const embedKey = `${searchQuery}|${state.usePrefix ? 1 : 0}`;
+      const isCachedEmbed = state.lastEmbedKey === embedKey;
       sBtn.disabled = true;
-      aiBtn.disabled = true;
-      sBtn.textContent = "Embedding...";
+      if (!isCachedEmbed) sBtn.textContent = "Embedding...";
       showBanner("");
 
+      const stepsEl = document.getElementById("ragSteps");
+      if (stepsEl) stepsEl.style.display = "flex";
+      setRagStep("stepEmbed", isCachedEmbed ? "done" : "active", isCachedEmbed ? "1. Embed (0ms)" : "1. Embed");
+      setRagStep("stepSearch", isCachedEmbed ? "active" : "", "2. pg");
+      setRagStep("stepFilter", "", "3. Rerank");
+      setRagStep("stepRead", "", "4. Reading");
+      setRagStep("stepStream", "", "5. Responding");
+
+      const chatSendBtn = document.getElementById("chatSendBtn");
+      let ragController = null;
+      let embedTimerId = null;
+      const tEmbedStart = performance.now();
       if (withRag) {
+        ragController = new AbortController();
+        state.ragAbort = ragController;
+        if (chatSendBtn) chatSendBtn.textContent = "Stop";
         ragCard.classList.add("visible", "loading");
         ragCard.classList.remove("search-mode");
         document.getElementById("ragAnswerSection").style.display = "block";
         const modePill = document.getElementById("ragModelLabel");
-        modePill.className = "pill yellow";
-        modePill.textContent = "RESPONSE";
+        if (modePill) modePill.style.display = "none";
         document.getElementById("ragExtraBadges").innerHTML = "";
+        const dBadge = document.getElementById("ragDateBadge");
+        if (dBadge) dBadge.textContent = "";
         document.getElementById("ragHeadActions").innerHTML = "";
-        document.getElementById("ragQueryLine").innerHTML = `“${esc(query)}”`;
-        progWrap.classList.add("visible");
-        progFill.style.width = "10%";
-        phaseTxt.textContent = "Embedding query...";
-        elapsedTxt.textContent = "0ms";
-        ragMs.textContent = "Working...";
-        setRagStep("stepEmbed", "active", "1. Embed");
-        setRagStep("stepSearch", "", "2. Search");
-        setRagStep("stepFilter", "", "3. Filter");
-        setRagStep("stepRead", "", "4. Reading");
-        setRagStep("stepStream", "", "5. Responding");
-        ragBody.innerHTML = `
-          <div class="skeleton-lines">
-            <div class="skel-line" style="width:92%;"></div>
-            <div class="skel-line" style="width:84%;"></div>
-            <div class="skel-line" style="width:66%;"></div>
-          </div>
-        `;
+        const qLine = document.getElementById("ragQueryLine");
+        if (qLine) { qLine.innerHTML = ""; qLine.style.display = "none"; }
+        renderChatHistory(query);
+        setBotAvatarState("finding");
+        const botRow = document.getElementById("ragBotRow");
+        if (botRow) botRow.style.display = "flex";
+        ragBody.style.display = "block";
+        embedTimerId = setInterval(() => {
+          const el = performance.now() - tEmbedStart;
+          if (!isCachedEmbed && el > 180) {
+            setRagStep("stepSearch", "active", "2. pg");
+          }
+        }, 50);
+        ragBody.innerHTML = `<div class="skeleton-lines"><div class="skel-line" style="width:92%;"></div><div class="skel-line" style="width:68%;"></div></div>`;
         startMapPulse();
       }
 
@@ -1510,39 +2058,49 @@
       try {
         data = await api("/api/embed_search", {
           method: "POST",
+          signal: ragController ? ragController.signal : undefined,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            query,
+            query: searchQuery,
             metric: state.metric,
             k: state.k,
             ef_search: state.efSearch,
             categories: Array.from(state.categories),
             use_prefix: state.usePrefix,
+            lang: state.lang === "en" ? "en" : "cs",
           }),
         });
+        if (embedTimerId) { clearInterval(embedTimerId); embedTimerId = null; }
+        state.lastEmbedKey = embedKey;
         renderResults(data, withRag);
       } catch (e) {
-        showBanner(`<strong>Embedding error:</strong> ${esc(e.message)}`);
+        if (embedTimerId) { clearInterval(embedTimerId); embedTimerId = null; }
+        if (e.name === "AbortError") {
+          ragBody.innerHTML = `<span class="muted">Stopped by user.</span>`;
+        } else {
+          showBanner(`<strong>Embedding error:</strong> ${esc(e.message)}`);
+        }
+        state.ragAbort = null;
+        if (chatSendBtn) chatSendBtn.textContent = "Send";
         ragCard.classList.remove("loading");
-        progWrap.classList.remove("visible");
         stopMapPulse();
         sBtn.disabled = false;
-        aiBtn.disabled = false;
         sBtn.textContent = "Search";
         return;
       } finally {
         sBtn.textContent = "Search";
       }
 
-      if (!withRag) { sBtn.disabled = false; aiBtn.disabled = false; return; }
+      if (!withRag) { sBtn.disabled = false; return; }
 
       setRagStep("stepEmbed", "done", `1. Embed (${fmtTime(data.embed_ms)})`);
-      setRagStep("stepSearch", "done", `2. Search (${fmtTime(data.query_ms)})`);
+      setRagStep("stepSearch", "done", `2. pg (${fmtTime(data.query_ms)})`);
       setRagStep("stepFilter", state.llmFilter ? "active" : "done", state.llmFilter ? "3. Rerank" : "3. Filter (off)");
       setRagStep("stepRead", state.llmFilter ? "" : "active", "4. Reading");
       setRagStep("stepStream", "", "5. Responding");
+      if (!state.llmFilter) setBotAvatarState("reading");
 
-      const ctxChars = data.results.slice(0, state.ragChunks).reduce((a, c) => a + (c.text_cs || "").length, 0);
+      const ctxChars = data.results.reduce((a, c) => a + (c.text_cs || "").length, 0);
       const estReadMs = Math.max(4000, Math.min(35000, ((ctxChars / 3 + 200) / 62) * 1000));
 
       const tStart = performance.now();
@@ -1556,6 +2114,12 @@
       let readProcessed = 0;
       let readTotal = 0;
       let tokenCount = 0;
+      let currentTurnChunkIds = [];
+      let reusedChunkCount = 0;
+      let filterCandidates = data.results.length;
+      let filterKept = 0;
+      let filterMsVal = 0;
+      let overlapSavedMs = 0;
 
       function applyFilterBadges(keptIds, filterScores) {
         const keptSet = new Set((keptIds || []).map(x => String(x)));
@@ -1583,42 +2147,19 @@
       }
 
       const timerId = setInterval(() => {
-        const elapsedMs = performance.now() - tStart;
-        elapsedTxt.textContent = fmtTime(elapsedMs);
-        if (!filterDoneAt) {
-          const pct = Math.min(42, 14 + (elapsedMs / 16500) * 28);
-          progFill.style.width = `${pct.toFixed(0)}%`;
-          phaseTxt.textContent = `Jina Reranker scoring all ${filterCandCount} chunks...`;
-          ragMs.textContent = `Rerank ${fmtTime(elapsedMs)}`;
-        } else if (!firstTokenAt) {
-          if (readPct !== null) {
-            const pct = Math.min(99, 45 + (readPct / 100) * 54);
-            progFill.style.width = `${pct.toFixed(0)}%`;
-            phaseTxt.textContent = `${keptSummary ? keptSummary + " — " : ""}reading ${readPct}% (${readProcessed}/${readTotal} tok)...`;
-            ragMs.textContent = `Reading ${readPct}% • ${fmtTime(elapsedMs)}`;
-          } else {
-            const readElapsed = performance.now() - filterDoneAt;
-            const pct = Math.min(92, 42 + (readElapsed / estReadMs) * 50);
-            progFill.style.width = `${pct.toFixed(0)}%`;
-            phaseTxt.textContent = keptSummary
-              ? `${keptSummary} — reading full excerpts...`
-              : `Reading ${Math.min(state.ragChunks, data.results.length)} excerpts by Urza...`;
-            ragMs.textContent = `Reading ${fmtTime(elapsedMs)}`;
-          }
-        } else {
+        if (firstTokenAt) {
           const genSec = Math.max(0.1, (performance.now() - firstTokenAt) / 1000);
           const tps = (tokenCount / genSec).toFixed(1);
-          ragMs.textContent = `${tps} t/s • ${fmtTime(elapsedMs)}`;
+          setRagStep("stepStream", "active", `5. Responding (${tps} t/s)`);
         }
       }, 100);
 
-      const controller = new AbortController();
+      const controller = ragController || new AbortController();
       state.ragAbort = controller;
-      stopBtn.style.display = "inline-block";
-      stopBtn.onclick = () => controller.abort();
-      aiBtn.textContent = "Responding...";
+      if (chatSendBtn) chatSendBtn.textContent = "Stop";
 
       let acc = "";
+      let finalizedInChat = false;
       try {
         const res = await fetch("/api/rag_stream", {
           method: "POST",
@@ -1627,10 +2168,13 @@
           body: JSON.stringify({
             query,
             chunks: data.results,
-            rag_chunks: state.ragChunks,
+            rag_chunks: data.results.length,
             max_tokens: state.maxTokens,
             llm_filter: state.llmFilter,
+            reranker: state.reranker,
+            prewarm: state.prewarm,
             lang: state.lang,
+            history: state.chatHistory,
           }),
         });
         if (!res.ok) {
@@ -1657,68 +2201,106 @@
               if (typeof msg.scored === "number") filterDoneCount = msg.scored;
               if (typeof msg.kept_so_far === "number") filterKeptSoFar = msg.kept_so_far;
               if (filterDoneCount > 0) {
-                setRagStep("stepFilter", "active", `3. OpenJev (${filterDoneCount}/${filterCandCount})`);
+                setRagStep("stepFilter", "active", `3. Rerank (${filterDoneCount}/${filterCandCount})`);
               }
             }
             if (msg.phase === "filtered") {
               filterDoneAt = performance.now();
+              filterCandidates = msg.candidates || filterCandidates;
+              filterKept = msg.kept || 0;
+              filterMsVal = msg.filter_ms || 0;
+              overlapSavedMs = msg.overlap_saved_ms || 0;
+              const cachedTxt = reusedChunkCount > 0 ? ` • ⚡ ${reusedChunkCount} cached` : "";
               if (state.llmFilter) {
-                keptSummary = `Reranker kept ${msg.kept}/${msg.candidates} relevant excerpts`;
-                setRagStep("stepFilter", "done", `3. Rerank (${msg.candidates}→${msg.kept} • ${fmtTime(msg.filter_ms || 0)})`);
+                keptSummary = `Reranker kept ${filterKept}/${filterCandidates} relevant excerpts`;
+                setRagStep("stepFilter", "done", `3. Rerank (${filterCandidates}→${filterKept} • ${fmtTime(filterMsVal)}${cachedTxt})`);
                 applyFilterBadges(msg.kept_ids, msg.filter_scores);
               } else {
-                keptSummary = `Using top ${msg.kept} excerpts`;
+                keptSummary = `Using top ${filterKept} excerpts`;
               }
-              setRagStep("stepRead", "active", "4. Reading");
-              progFill.style.width = "45%";
+              const prefillTxt = overlapSavedMs > 0 ? ` (⚡ -${fmtTime(overlapSavedMs)})` : "";
+              setRagStep("stepRead", "active", `4. Reading${prefillTxt}`);
+              setBotAvatarState("reading");
+            }
+            if (msg.phase === "chat_chunks") {
+              currentTurnChunkIds = Array.isArray(msg.new_chunk_ids) ? msg.new_chunk_ids : [];
+              reusedChunkCount = Array.isArray(msg.reused_chunk_ids) ? msg.reused_chunk_ids.length : 0;
+              if (reusedChunkCount > 0) {
+                const badgesEl = document.getElementById("ragExtraBadges");
+                if (badgesEl) {
+                  badgesEl.innerHTML += `<span class="pill" title="Skipped chunks already in active 8-message window">${reusedChunkCount} cached</span>`;
+                }
+                if (state.llmFilter) {
+                  setRagStep("stepFilter", "done", `3. Rerank (${filterCandidates}→${filterKept} • ${fmtTime(filterMsVal)} • ⚡ ${reusedChunkCount} cached)`);
+                } else {
+                  setRagStep("stepFilter", "done", `3. Filter (off • ⚡ ${reusedChunkCount} cached)`);
+                }
+              }
             }
             if (msg.phase === "reading") {
               readPct = typeof msg.pct === "number" ? msg.pct : readPct;
               readProcessed = msg.processed || 0;
               readTotal = msg.total || 0;
-              setRagStep("stepRead", "active", `4. Reading (${readPct}%)`);
+              const readProgress = readTotal > 0 ? `${readProcessed}/${readTotal} tok` : `${readPct}%`;
+              const prefillTxt = overlapSavedMs > 0 ? ` • ⚡ -${fmtTime(overlapSavedMs)}` : "";
+              setRagStep("stepRead", "active", `4. Reading (${readProgress}${prefillTxt})`);
+              setBotAvatarState("reading");
             }
             if (msg.token) {
               if (!firstTokenAt) {
                 firstTokenAt = performance.now();
                 const readMs = filterDoneAt ? (firstTokenAt - filterDoneAt) : (firstTokenAt - tStart);
-                setRagStep("stepRead", "done", `4. Reading (${fmtTime(readMs)})`);
+                const prefillTxt = overlapSavedMs > 0 ? ` • ⚡ -${fmtTime(overlapSavedMs)}` : "";
+                setRagStep("stepRead", "done", `4. Reading (${fmtTime(readMs)}${prefillTxt})`);
                 setRagStep("stepStream", "active", "5. Responding");
-                progFill.style.width = "100%";
-                phaseTxt.textContent = "Streaming answer...";
+                setBotAvatarState("yapping");
               }
               tokenCount += 1;
               acc += msg.token;
               ragBody.innerHTML = formatRagHtml(acc) + `<span class="stream-cursor"></span>`;
+              const scrollArea = document.getElementById("ragScrollArea");
+              if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
             }
             if (msg.done === true) {
-              setRagStep("stepStream", "done", "5. Done");
-              ragMs.textContent = fmtTime(msg.llm_ms);
-              ragBody.innerHTML = formatRagHtml(acc);
+              const genMs = firstTokenAt ? (performance.now() - firstTokenAt) : (msg.llm_ms || 0);
+              const tpsStr = tokenCount > 0 && genMs > 0 ? `${(tokenCount / Math.max(0.1, genMs / 1000)).toFixed(1)} t/s • ` : "";
+              setRagStep("stepStream", "done", `5. Done (${tpsStr}${fmtTime(genMs)})`);
+              if (acc.trim()) {
+                state.chatHistory.push({ role: "user", content: query, chunk_ids: currentTurnChunkIds });
+                state.chatHistory.push({ role: "assistant", content: acc.trim(), chunk_ids: [] });
+                if (state.chatHistory.length > 16) {
+                  state.chatHistory = state.chatHistory.slice(-16);
+                }
+                finalizedInChat = true;
+                ragBody.innerHTML = "";
+                ragBody.style.display = "none";
+                const botRow = document.getElementById("ragBotRow");
+                if (botRow) botRow.style.display = "none";
+                renderChatHistory();
+              } else {
+                ragBody.innerHTML = formatRagHtml(acc);
+              }
             }
           }
         }
-        if (acc.trim()) ragBody.innerHTML = formatRagHtml(acc);
-        else ragBody.textContent = "(Empty response)";
+        if (!finalizedInChat) {
+          if (acc.trim()) ragBody.innerHTML = formatRagHtml(acc);
+          else ragBody.textContent = "(Empty response)";
+        }
       } catch (e) {
         if (e.name === "AbortError") {
-          ragMs.textContent = "Stopped";
           if (acc.trim()) ragBody.innerHTML = formatRagHtml(acc);
           else ragBody.innerHTML = `<span class="muted">Stopped by user.</span>`;
         } else {
           ragBody.textContent = `Error: ${e.message}`;
-          ragMs.textContent = "Error";
         }
       } finally {
         clearInterval(timerId);
         state.ragAbort = null;
-        stopBtn.style.display = "none";
+        if (chatSendBtn) chatSendBtn.textContent = "Send";
         ragCard.classList.remove("loading");
-        progWrap.classList.remove("visible");
         stopMapPulse();
         sBtn.disabled = false;
-        aiBtn.disabled = false;
-        aiBtn.textContent = "Ask AI";
       }
     }
 
@@ -1736,6 +2318,7 @@
             ef_search: state.efSearch,
             categories: Array.from(state.categories),
             exclude_same_title: state.excludeSameTitle,
+            lang: state.lang === "en" ? "en" : "cs",
           }),
         });
         renderResults(data);
@@ -1760,13 +2343,101 @@
 
     function closeReaderModal() {
       document.getElementById("readerModal").classList.remove("open");
+      document.getElementById("readerArticleEmbed").style.display = "none";
+      document.getElementById("urzaArticleFrame").src = "about:blank";
     }
+
+    function parseYtVideoAndTime(url, fallbackSec = 0) {
+      let vid = "";
+      let sec = Number.isFinite(fallbackSec) && fallbackSec > 0 ? Math.floor(fallbackSec) : 0;
+      try {
+        const u = new URL(url);
+        if (u.hostname === "youtu.be" || u.hostname.endsWith(".youtu.be")) {
+          vid = u.pathname.replace(/^\/+/, "").split("/")[0];
+        } else if (u.searchParams.get("v")) {
+          vid = u.searchParams.get("v");
+        } else {
+          const m = u.pathname.match(/\/(?:embed|shorts|live)\/([^/?]+)/);
+          if (m) vid = m[1];
+        }
+        const tParam = u.searchParams.get("t") || u.searchParams.get("start");
+        if (!sec && tParam) {
+          const n = parseInt(String(tParam).replace(/s$/i, ""), 10);
+          if (Number.isFinite(n) && n > 0) sec = n;
+        }
+      } catch (_) {}
+      return { vid, sec };
+    }
+
+    function fmtTimestamp(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      return h > 0
+        ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`
+        : `${m}:${String(r).padStart(2, "0")}`;
+    }
+
+    function openYtEmbed(url, title = "", timeSec = 0) {
+      const { vid, sec } = parseYtVideoAndTime(url, timeSec);
+      if (!vid) {
+        window.open(url, "_blank", "noopener,noreferrer");
+        return;
+      }
+      document.getElementById("ytModalTitle").textContent = title || url;
+      document.getElementById("ytTimePill").textContent = fmtTimestamp(sec);
+      document.getElementById("ytExtLink").href = url;
+      const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(vid)}?start=${sec}&rel=0`;
+      document.getElementById("ytPlayerFrame").src = embedUrl;
+      document.getElementById("ytModal").classList.add("open");
+    }
+    window.openYtEmbed = openYtEmbed;
+
+    function closeYtModal() {
+      document.getElementById("ytModal").classList.remove("open");
+      document.getElementById("ytPlayerFrame").src = "about:blank";
+    }
+    document.getElementById("closeYtBtn").addEventListener("click", closeYtModal);
+    document.getElementById("ytModal").addEventListener("click", e => {
+      if (e.target.id === "ytModal") closeYtModal();
+    });
+
+    function openUrzaEmbed(url, title = "", fromList = false) {
+      document.getElementById("readerModal").classList.add("open");
+      state.readerMode = "articles";
+      state.embedFromList = !!fromList;
+      document.getElementById("tabAncap").classList.remove("active");
+      document.getElementById("tabAnag").classList.remove("active");
+      document.getElementById("tabArticles").classList.add("active");
+      document.getElementById("readerBookLayout").style.display = "none";
+      document.getElementById("readerArticlesLayout").style.display = "none";
+      document.getElementById("readerArticleEmbed").style.display = "flex";
+      document.getElementById("embedTitle").textContent = title || url;
+      document.getElementById("embedExtLink").href = url;
+      document.getElementById("embedBackBtn").textContent = fromList ? "← Back to Articles" : "← Close";
+      document.getElementById("urzaArticleFrame").src = `/api/urza_proxy?url=${encodeURIComponent(url)}`;
+    }
+    window.openUrzaEmbed = openUrzaEmbed;
+
+    document.getElementById("embedBackBtn").addEventListener("click", () => {
+      document.getElementById("readerArticleEmbed").style.display = "none";
+      document.getElementById("urzaArticleFrame").src = "about:blank";
+      if (state.embedFromList) {
+        switchReaderTab("articles");
+      } else {
+        closeReaderModal();
+      }
+    });
 
     async function switchReaderTab(mode) {
       state.readerMode = mode;
+      document.getElementById("readerModal").dataset.book = mode;
       document.getElementById("tabAncap").classList.toggle("active", mode === "ancap");
       document.getElementById("tabAnag").classList.toggle("active", mode === "anag");
       document.getElementById("tabArticles").classList.toggle("active", mode === "articles");
+      document.getElementById("readerArticleEmbed").style.display = "none";
+      document.getElementById("urzaArticleFrame").src = "about:blank";
 
       const isBook = mode === "ancap" || mode === "anag";
       document.getElementById("readerBookLayout").style.display = isBook ? "grid" : "none";
@@ -1924,8 +2595,9 @@
       const prevBtn = sec.order > 0
         ? `<button type="button" class="sm" onclick="loadBookSection('${sec.book_slug}', ${sec.order - 1})">&larr; Previous Section</button>`
         : `<span></span>`;
+      const nextBtnCls = sec.book_slug === "anag" ? "gray-solid" : "primary";
       const nextBtn = sec.order + 1 < sec.total_sections
-        ? `<button type="button" class="sm primary" onclick="loadBookSection('${sec.book_slug}', ${sec.order + 1})">Next Section &rarr;</button>`
+        ? `<button type="button" class="sm ${nextBtnCls}" onclick="loadBookSection('${sec.book_slug}', ${sec.order + 1})">Next Section &rarr;</button>`
         : `<span></span>`;
 
       document.getElementById("readerArticle").innerHTML = `
@@ -1949,6 +2621,7 @@
       if (!item) return;
 
       document.getElementById("readerModal").classList.add("open");
+      document.getElementById("readerModal").dataset.book = slug;
       state.readerMode = slug;
       document.getElementById("tabAncap").classList.toggle("active", slug === "ancap");
       document.getElementById("tabAnag").classList.toggle("active", slug === "anag");
@@ -1980,10 +2653,10 @@
         const title = isEn ? (a.title_en || a.title_cs) : a.title_cs;
         const dateStr = (a.date || "").slice(0, 10);
         return `
-          <a class="art-row" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">
-            <span style="font-weight:600;font-size:0.88rem;">${esc(title)} <span style="color:var(--orange);">↗</span></span>
+          <button type="button" class="art-row" style="width:100%;text-align:left;" data-url="${esc(a.url)}" data-title="${esc(title)}" onclick="openUrzaEmbed(this.dataset.url, this.dataset.title, true)">
+            <span style="font-weight:600;font-size:0.88rem;">${esc(title)} <span style="color:var(--orange);">›</span></span>
             <span class="art-date">${esc(dateStr)}</span>
-          </a>
+          </button>
         `;
       }).join("") || `<div class="muted">No matching articles.</div>`;
       const end = Math.min(data.offset + data.items.length, data.total);
@@ -2013,10 +2686,41 @@
       return [w / 2 + wx * s + state.transform.x, h / 2 - wy * s + state.transform.y];
     }
 
+    const bgCanvas = document.createElement("canvas");
+    const bgCtx = bgCanvas.getContext("2d");
+    let bgCacheKey = "";
+    const chunkMetaCache = new Map();
+    let tipFetchTimer = null;
+    let tipHoverId = null;
+
     async function loadMap() {
-      if (!state.mapPoints) {
-        const data = await api("/api/map");
-        state.mapPoints = data.points;
+      if (!state.mapData) {
+        const [res, tData] = await Promise.all([
+          fetch("/api/map"),
+          api("/api/map_titles").catch(() => null),
+        ]);
+        if (!res.ok) throw new Error(`Map HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        const dv = new DataView(buf);
+        const count = Math.floor(buf.byteLength / 16);
+        const ids = new Int32Array(count);
+        const xs = new Float32Array(count);
+        const ys = new Float32Array(count);
+        const cats = new Uint8Array(count);
+        for (let i = 0; i < count; i++) {
+          const off = i * 16;
+          ids[i] = dv.getInt32(off, true);
+          xs[i] = dv.getFloat32(off + 4, true);
+          ys[i] = dv.getFloat32(off + 8, true);
+          cats[i] = dv.getUint32(off + 12, true);
+        }
+        state.mapData = {
+          count, ids, xs, ys, cats,
+          titles: tData?.titles || null,
+          titleIdx: tData?.idx || null,
+          catOffsets: tData?.cat_offsets || null,
+        };
+        bgCacheKey = "";
       }
       resizeCanvas();
     }
@@ -2034,100 +2738,178 @@
       ctx.closePath();
     }
 
+    function rebuildBgCanvas(w, h, dpr, isLight, hasFocus, baseR) {
+      const md = state.mapData;
+      const cw = Math.max(1, Math.floor(w * dpr));
+      const ch = Math.max(1, Math.floor(h * dpr));
+      if (bgCanvas.width !== cw || bgCanvas.height !== ch) {
+        bgCanvas.width = cw;
+        bgCanvas.height = ch;
+      }
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgCtx.clearRect(0, 0, w, h);
+
+      const pad = 44;
+      const s = Math.min(w - pad * 2, h - pad * 2) * 0.47 * state.transform.scale;
+      const cx = w / 2 + state.transform.x;
+      const cy = h / 2 + state.transform.y;
+      const catMask = [
+        state.categories.has("ancap"),
+        state.categories.has("anag"),
+        state.categories.has("article"),
+        state.categories.has("yt"),
+      ];
+      const r = md.count > 5000 ? Math.max(1.15, baseR * 0.58) : baseR;
+      const d = r * 2;
+      bgCtx.globalAlpha = hasFocus ? (isLight ? 0.20 : 0.16) : (md.count > 5000 ? (isLight ? 0.48 : 0.42) : 0.95);
+
+      // Draw per category (yt first so books/articles stay visible on top)
+      const order = [3, 2, 1, 0];
+      const { count, xs, ys, cats } = md;
+      for (const cIdx of order) {
+        if (!catMask[cIdx]) continue;
+        bgCtx.fillStyle = CAT_COLORS[cIdx];
+        for (let i = 0; i < count; i++) {
+          if (cats[i] !== cIdx) continue;
+          const sx = cx + xs[i] * s;
+          const sy = cy - ys[i] * s;
+          if (sx < -6 || sx > w + 6 || sy < -6 || sy > h + 6) continue;
+          bgCtx.fillRect(sx - r, sy - r, d, d);
+        }
+      }
+      bgCtx.globalAlpha = 1;
+    }
+
     function drawMap() {
-      const pts = state.mapPoints;
+      const md = state.mapData;
       const rect = canvas.parentElement.getBoundingClientRect();
       const w = rect.width, h = rect.height;
       ctx.clearRect(0, 0, w, h);
+      if (!md) return;
 
+      const dpr = window.devicePixelRatio || 1;
       const isLight = document.documentElement.dataset.theme === "light";
-      const [ox, oy] = worldToScreen(0, 0);
-      ctx.strokeStyle = isLight ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.06)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, oy); ctx.lineTo(w, oy);
-      ctx.moveTo(ox, 0); ctx.lineTo(ox, h);
-      ctx.stroke();
-
-      if (!pts) return;
-
       const accentYellow = "#facc15";
       const oppColor = isLight ? "#09090b" : "#fafafa";
       const pointRing = isLight ? "rgba(9, 9, 11, 0.65)" : "rgba(250, 250, 250, 0.45)";
-
-      const byId = new Map();
-      const nbMap = new Map(state.results.map(r => [r.id, r]));
       const hasFocus = state.queryPos !== null;
       const baseR = Math.max(2.3, Math.min(5.8, 2.7 * Math.sqrt(state.transform.scale)));
 
-      for (let i = 0; i < pts.length; i++) {
-        const p = pts[i];
-        if (!state.categories.has(CAT_NAMES[p[3]])) continue;
-        const [sx, sy] = worldToScreen(p[1], p[2]);
-        if (sx < -12 || sx > w + 12 || sy < -12 || sy > h + 12) continue;
-        byId.set(p[0], [sx, sy, p]);
+      const key = `${w.toFixed(0)}|${h.toFixed(0)}|${dpr}|${isLight ? 1 : 0}|${hasFocus ? 1 : 0}|${state.transform.x.toFixed(1)}|${state.transform.y.toFixed(1)}|${state.transform.scale.toFixed(4)}|${Array.from(state.categories).sort().join(",")}`;
+      if (key !== bgCacheKey) {
+        rebuildBgCanvas(w, h, dpr, isLight, hasFocus, baseR);
+        bgCacheKey = key;
+      }
+      ctx.drawImage(bgCanvas, 0, 0, w, h);
 
-        const isNb = nbMap.has(p[0]);
-        const isSel = p[0] === state.queryChunkId;
-        const r = isNb ? baseR + 2.2 : baseR;
+      const pad = 44;
+      const s = Math.min(w - pad * 2, h - pad * 2) * 0.47 * state.transform.scale;
+      const cx = w / 2 + state.transform.x;
+      const cy = h / 2 + state.transform.y;
+
+      // Draw active K neighbors at full opacity on top of cached background
+      for (let idx = 0; idx < state.results.length; idx++) {
+        const rItem = state.results[idx];
+        const id = rItem.id;
+        if (id < 0 || id >= md.count) continue;
+        const cIdx = md.cats[id];
+        if (!state.categories.has(CAT_NAMES[cIdx])) continue;
+        const sx = cx + md.xs[id] * s;
+        const sy = cy - md.ys[id] * s;
+        if (sx < -12 || sx > w + 12 || sy < -12 || sy > h + 12) continue;
         ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = CAT_COLORS[p[3]];
-        ctx.globalAlpha = hasFocus && !isNb && !isSel ? (isLight ? 0.62 : 0.52) : 1.0;
+        ctx.arc(sx, sy, baseR + 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = CAT_COLORS[cIdx];
         ctx.fill();
-        ctx.lineWidth = isNb ? 1.25 : 0.85;
+        ctx.lineWidth = 1.25;
         ctx.strokeStyle = pointRing;
         ctx.stroke();
       }
-      ctx.globalAlpha = 1;
 
+      const queryCyan = isLight ? "#0891b2" : "#22d3ee";
       if (state.queryPos) {
-        const [qx, qy] = worldToScreen(state.queryPos[0], state.queryPos[1]);
+        const qx = cx + state.queryPos[0] * s;
+        const qy = cy - state.queryPos[1] * s;
 
         if (state.ragActive) {
           for (const ph of [state.mapAnimPhase, (state.mapAnimPhase + 0.5) % 1]) {
             ctx.beginPath();
             ctx.arc(qx, qy, 12 + ph * 68, 0, Math.PI * 2);
-            ctx.strokeStyle = `rgba(250, 204, 21, ${(1 - ph) * 0.6})`;
+            ctx.strokeStyle = isLight ? `rgba(8, 145, 178, ${(1 - ph) * 0.6})` : `rgba(34, 211, 238, ${(1 - ph) * 0.6})`;
             ctx.lineWidth = 2;
             ctx.stroke();
           }
         }
 
+        const srcColors = {
+          ancap: isLight ? "#ca8a04" : "#facc15",
+          article: isLight ? "#ea580c" : "#f97316",
+          anag: isLight ? "#52525b" : "#a1a1aa",
+          yt: isLight ? "#dc2626" : "#ff0033",
+        };
+        const srcAlpha = {
+          ancap: isLight ? "rgba(202, 138, 4, 0.35)" : "rgba(250, 204, 21, 0.38)",
+          article: isLight ? "rgba(234, 88, 12, 0.35)" : "rgba(249, 115, 22, 0.38)",
+          anag: isLight ? "rgba(82, 82, 91, 0.35)" : "rgba(161, 161, 170, 0.38)",
+          yt: isLight ? "rgba(220, 38, 38, 0.35)" : "rgba(255, 0, 51, 0.38)",
+        };
+
         for (let idx = 0; idx < state.results.length; idx++) {
           const r = state.results[idx];
-          if (!byId.has(r.id)) continue;
-          const [nx, ny] = byId.get(r.id);
-          const isHov = state.hoveredResultId === r.id;
+          const id = r.id;
+          if (id < 0 || id >= md.count) continue;
+          const cIdx = md.cats[id];
+          if (!state.categories.has(CAT_NAMES[cIdx])) continue;
+          const nx = cx + md.xs[id] * s;
+          const ny = cy - md.ys[id] * s;
+          const isHov = state.hoveredResultId === id;
+          const srcCol = srcColors[r.category] || accentYellow;
+          const srcColDim = srcAlpha[r.category] || (isLight ? "rgba(9, 9, 11, 0.28)" : "rgba(250, 204, 21, 0.36)");
+          const cardEl = document.querySelector(`#resultsList .result-card[data-id="${id}"]`);
+          const isDropped = cardEl ? cardEl.classList.contains("filter-dropped") : false;
 
           ctx.beginPath();
           ctx.moveTo(qx, qy);
           ctx.lineTo(nx, ny);
-          ctx.strokeStyle = isHov ? accentYellow : (isLight ? "rgba(9, 9, 11, 0.28)" : "rgba(250, 204, 21, 0.36)");
-          ctx.lineWidth = isHov ? 2.6 : 1.25;
+          ctx.strokeStyle = isHov ? srcCol : srcColDim;
+          ctx.lineWidth = isHov ? 1.8 : 1.25;
+          if (isHov) ctx.globalAlpha = isDropped ? 0.45 : 0.78;
           ctx.stroke();
+          ctx.globalAlpha = 1;
 
           if (state.ragActive && idx < state.ragChunks) {
             const t = (state.mapAnimPhase + idx * 0.17) % 1;
             ctx.beginPath();
             ctx.arc(nx + (qx - nx) * t, ny + (qy - ny) * t, 3.2, 0, Math.PI * 2);
-            ctx.fillStyle = accentYellow;
+            ctx.fillStyle = srcCol;
             ctx.fill();
           }
 
-          ctx.beginPath();
-          ctx.arc(nx, ny, isHov ? baseR + 5.5 : baseR + 3, 0, Math.PI * 2);
-          ctx.strokeStyle = isHov ? oppColor : accentYellow;
-          ctx.lineWidth = isHov ? 2.4 : 1.6;
-          ctx.stroke();
+          if (isHov) {
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.globalAlpha = isDropped ? 0.45 : 0.72;
+            ctx.beginPath();
+            ctx.arc(nx, ny, baseR + 5.0, 0, Math.PI * 2);
+            ctx.strokeStyle = srcCol;
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(nx, ny, baseR + 3.2, 0, Math.PI * 2);
+            ctx.strokeStyle = srcCol;
+            ctx.lineWidth = 1.9;
+            ctx.stroke();
+          }
         }
 
         ctx.save();
-        ctx.shadowColor = accentYellow;
+        ctx.shadowColor = queryCyan;
         ctx.shadowBlur = isLight ? 10 : 16;
         if (state.queryChunkId === null) {
           drawStar(qx, qy, 11, 5);
-          ctx.fillStyle = accentYellow;
+          ctx.fillStyle = queryCyan;
           ctx.fill();
           ctx.lineWidth = 2;
           ctx.strokeStyle = oppColor;
@@ -2138,7 +2920,7 @@
           ctx.fillStyle = oppColor;
           ctx.fill();
           ctx.lineWidth = 2.6;
-          ctx.strokeStyle = accentYellow;
+          ctx.strokeStyle = queryCyan;
           ctx.stroke();
         }
         ctx.restore();
@@ -2146,17 +2928,81 @@
     }
 
     function findNearestDot(mx, my) {
-      const pts = state.mapPoints;
-      if (!pts) return null;
-      let best = null, bestD2 = 144;
-      for (let i = 0; i < pts.length; i++) {
-        const p = pts[i];
-        if (!state.categories.has(CAT_NAMES[p[3]])) continue;
-        const [sx, sy] = worldToScreen(p[1], p[2]);
-        const d2 = (sx - mx) ** 2 + (sy - my) ** 2;
-        if (d2 < bestD2) { bestD2 = d2; best = p; }
+      const md = state.mapData;
+      if (!md) return null;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width, h = rect.height;
+      const pad = 44;
+      const s = Math.min(w - pad * 2, h - pad * 2) * 0.47 * state.transform.scale;
+      const cx = w / 2 + state.transform.x;
+      const cy = h / 2 + state.transform.y;
+      const catMask = [
+        state.categories.has("ancap"),
+        state.categories.has("anag"),
+        state.categories.has("article"),
+        state.categories.has("yt"),
+      ];
+
+      let bestId = -1, bestCat = 0, bestD2 = 100;
+      // Check active neighbors first for crisp selection
+      for (let i = 0; i < state.results.length; i++) {
+        const id = state.results[i].id;
+        if (id < 0 || id >= md.count) continue;
+        const cIdx = md.cats[id];
+        if (!catMask[cIdx]) continue;
+        const dx = (cx + md.xs[id] * s) - mx;
+        const dy = (cy - md.ys[id] * s) - my;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) { bestD2 = d2; bestId = id; bestCat = cIdx; }
       }
-      return best;
+      if (bestId >= 0) return { id: bestId, catIdx: bestCat };
+
+      const { count, xs, ys, cats } = md;
+      for (let i = 0; i < count; i++) {
+        const cIdx = cats[i];
+        if (!catMask[cIdx]) continue;
+        const dx = (cx + xs[i] * s) - mx;
+        if (dx > 10 || dx < -10) continue;
+        const dy = (cy - ys[i] * s) - my;
+        if (dy > 10 || dy < -10) continue;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) { bestD2 = d2; bestId = i; bestCat = cIdx; }
+      }
+      return bestId >= 0 ? { id: bestId, catIdx: bestCat } : null;
+    }
+
+    function formatChunkLabel(id, cat) {
+      const offs = state.mapData?.catOffsets;
+      if (!offs || offs[cat] === undefined) return `#${id}`;
+      const local = id - offs[cat];
+      if (cat === "ancap") return `AC${String(local).padStart(4, "0")}`;
+      if (cat === "anag") return `AG${String(local).padStart(4, "0")}`;
+      if (cat === "article") return `AR${String(local).padStart(4, "0")}`;
+      if (cat === "yt") return `YT${String(local).padStart(5, "0")}`;
+      return `#${id}`;
+    }
+
+    function renderMapTooltip(tip, id, catIdx, mx, my, rect) {
+      const cat = CAT_NAMES[catIdx];
+      const catCol = CAT_COLORS[catIdx];
+      const md = state.mapData;
+      let title = "";
+      let cidLabel = formatChunkLabel(id, cat);
+      if (md?.titles && md?.titleIdx && id < md.titleIdx.length) {
+        const pair = md.titles[md.titleIdx[id]];
+        if (pair) title = state.lang === "en" ? (pair[1] || pair[0]) : (pair[0] || pair[1]);
+      } else {
+        const cached = chunkMetaCache.get(id) || state.results.find(r => r.id === id);
+        if (cached) {
+          cidLabel = cached.chunk_id || cidLabel;
+          title = state.lang === "en" ? (cached.title_en || cached.title_cs) : (cached.title_cs || cached.title_en);
+        }
+      }
+      tip.style.borderColor = catCol;
+      tip.innerHTML = `<span style="color:${catCol};font-family:var(--mono);font-weight:700;">${esc(cidLabel)}</span> <span style="color:${catCol};">${esc(CAT_LABELS[cat])}</span>${title ? `<div style="margin-top:2px;color:var(--white);">${esc(title)}</div>` : ""}`;
+      tip.style.left = `${Math.min(mx + 14, rect.width - 260)}px`;
+      tip.style.top = `${Math.max(10, my - 12)}px`;
+      tip.style.display = "block";
     }
 
     canvas.addEventListener("mousedown", e => { dragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY; });
@@ -2175,13 +3021,7 @@
       const hit = findNearestDot(mx, my);
       const tip = document.getElementById("mapTooltip");
       if (hit) {
-        const title = state.lang === "en" ? hit[5] : hit[4];
-        const cat = CAT_NAMES[hit[3]];
-        const catCol = CAT_COLORS[hit[3]];
-        tip.innerHTML = `<span style="color:var(--yellow);font-family:var(--mono);font-weight:700;">${esc(hit[6] || "#" + hit[0])}</span> <span style="color:${catCol};">${esc(CAT_LABELS[cat])}</span><div style="margin-top:2px;color:var(--white);">${esc(title)}</div>`;
-        tip.style.left = `${Math.min(mx + 14, rect.width - 260)}px`;
-        tip.style.top = `${Math.max(10, my - 12)}px`;
-        tip.style.display = "block";
+        renderMapTooltip(tip, hit.id, hit.catIdx, mx, my, rect);
       } else {
         tip.style.display = "none";
       }
@@ -2191,7 +3031,7 @@
       if (dragMoved) return;
       const rect = canvas.getBoundingClientRect();
       const hit = findNearestDot(e.clientX - rect.left, e.clientY - rect.top);
-      if (hit) searchFromChunk(hit[0]);
+      if (hit) searchFromChunk(hit.id);
     });
     canvas.addEventListener("wheel", e => {
       e.preventDefault();
@@ -2210,13 +3050,13 @@
       }
     }
 
-    function setLang(lang) {
-      state.lang = lang;
-      document.getElementById("langSel").value = lang;
-      document.getElementById("langBtnCs").classList.toggle("active", lang === "cs");
-      document.getElementById("langBtnEn").classList.toggle("active", lang === "en");
-      document.getElementById("readerLangCs").classList.toggle("active", lang !== "en");
-      document.getElementById("readerLangEn").classList.toggle("active", lang === "en");
+    function setLang(lang, skipSave = false) {
+      state.lang = lang === "en" ? "en" : "cs";
+      if (!skipSave) { try { localStorage.setItem("urza_lang", state.lang); } catch (_) {} }
+      document.getElementById("langBtnCs").classList.toggle("active", state.lang === "cs");
+      document.getElementById("langBtnEn").classList.toggle("active", state.lang === "en");
+      document.getElementById("readerLangCs").classList.toggle("active", state.lang !== "en");
+      document.getElementById("readerLangEn").classList.toggle("active", state.lang === "en");
       if (state.lastPayload) renderResults(state.lastPayload, true);
       if (document.getElementById("readerModal").classList.contains("open")) {
         if (state.readerMode === "articles") loadArticlesPage();
@@ -2225,7 +3065,125 @@
     }
 
     document.getElementById("searchForm").addEventListener("submit", e => { e.preventDefault(); runTextSearch(false); });
-    document.getElementById("askAiBtn").addEventListener("click", () => runTextSearch(true));
+    function sendChatFollowup() {
+      if (state.ragAbort) return;
+      const fInput = document.getElementById("chatFollowupInput");
+      if (!fInput) return;
+      const q = fInput.value.trim();
+      if (!q) return;
+      fInput.value = "";
+      document.getElementById("queryInput").value = q;
+      runTextSearch(true, true);
+    }
+    document.getElementById("chatSendBtn").addEventListener("click", () => {
+      if (state.ragAbort) {
+        state.ragAbort.abort();
+        return;
+      }
+      sendChatFollowup();
+    });
+    document.getElementById("chatFollowupInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); sendChatFollowup(); }
+    });
+    function setPaneMode(mode, opts = {}) {
+      state.paneMode = mode;
+      if (!opts.skipSave) { try { localStorage.setItem("urza_pane_mode", mode); } catch (_) {} }
+      const isChat = mode === "chat";
+      const sTab = document.getElementById("modeSearchBtn");
+      const cTab = document.getElementById("modeChatBtn");
+      const paneTop = document.getElementById("paneTop");
+      const searchForm = document.getElementById("searchForm");
+      const ragCard = document.getElementById("ragCard");
+      const ansSec = document.getElementById("ragAnswerSection");
+      const qLine = document.getElementById("ragQueryLine");
+      const chatBox = document.getElementById("chatHistoryBox");
+      const ragBody = document.getElementById("ragBody");
+      const modePill = document.getElementById("ragModelLabel");
+      const row = document.getElementById("chatFollowupRow");
+
+      if (sTab) { sTab.classList.toggle("active", !isChat); sTab.setAttribute("aria-selected", String(!isChat)); }
+      if (cTab) { cTab.classList.toggle("active", isChat); cTab.setAttribute("aria-selected", String(isChat)); }
+      if (paneTop) paneTop.classList.toggle("chat-active", isChat);
+      if (searchForm) searchForm.style.display = isChat ? "none" : "flex";
+
+      if (!isChat) {
+        if (ansSec) ansSec.style.display = "none";
+        if (chatBox) chatBox.style.display = "none";
+        const botRow = document.getElementById("ragBotRow");
+        if (botRow) botRow.style.display = "none";
+        if (ragBody) ragBody.style.display = "none";
+        if (ragCard) {
+          if (qLine && qLine.innerHTML.trim()) {
+            ragCard.classList.add("visible", "search-mode");
+            qLine.style.display = "block";
+            if (modePill) modePill.style.display = "none";
+          } else {
+            ragCard.classList.remove("visible");
+          }
+        }
+        if (!opts.skipFocus) document.getElementById("queryInput")?.focus();
+      } else {
+        if (qLine) qLine.style.display = "none";
+        if (state.chatHistory.length === 0 && !state.ragAbort) {
+          resetToEmptyChat(opts);
+        } else {
+          if (ragCard) {
+            ragCard.classList.add("visible");
+            ragCard.classList.remove("search-mode");
+          }
+          if (ansSec) ansSec.style.display = "block";
+          if (modePill) modePill.style.display = "none";
+          renderChatHistory();
+          if (row) row.style.display = "flex";
+          if (!opts.skipFocus) document.getElementById("chatFollowupInput")?.focus();
+        }
+      }
+    }
+
+    function resetToEmptyChat(opts = {}) {
+      if (state.ragAbort) { state.ragAbort.abort(); state.ragAbort = null; }
+      state.chatHistory = [];
+      state.queryChunkId = null;
+      const ragCard = document.getElementById("ragCard");
+      const ansSec = document.getElementById("ragAnswerSection");
+      const row = document.getElementById("chatFollowupRow");
+      const ragBody = document.getElementById("ragBody");
+      const modePill = document.getElementById("ragModelLabel");
+      const extraBadges = document.getElementById("ragExtraBadges");
+      const dateBadge = document.getElementById("ragDateBadge");
+      const headActions = document.getElementById("ragHeadActions");
+      const queryLine = document.getElementById("ragQueryLine");
+      const stepsEl = document.getElementById("ragSteps");
+      if (ragCard) {
+        ragCard.classList.add("visible");
+        ragCard.classList.remove("search-mode", "loading");
+      }
+      if (ansSec) ansSec.style.display = "block";
+      if (modePill) modePill.style.display = "none";
+      if (extraBadges) extraBadges.innerHTML = "";
+      if (dateBadge) dateBadge.textContent = "";
+      if (headActions) headActions.innerHTML = "";
+      if (queryLine) { queryLine.innerHTML = ""; queryLine.style.display = "none"; }
+      if (stepsEl) stepsEl.style.display = "flex";
+      const chatSendBtn = document.getElementById("chatSendBtn");
+      if (chatSendBtn) chatSendBtn.textContent = "Send";
+      setRagStep("stepEmbed", "", "1. Embed");
+      setRagStep("stepSearch", "", "2. pg");
+      setRagStep("stepFilter", "", "3. Rerank");
+      setRagStep("stepRead", "", "4. Reading");
+      setRagStep("stepStream", "", "5. Responding");
+      if (ragBody) {
+        setBotAvatarState("yapping");
+        const botRow = document.getElementById("ragBotRow");
+        if (botRow) botRow.style.display = "flex";
+        ragBody.style.display = "block";
+        ragBody.innerHTML = `<span class="muted">Ask a question below to start an 8-turn chat with Urza (chunks are deduplicated across the active window).</span>`;
+      }
+      renderChatHistory();
+      if (row) row.style.display = "flex";
+      if (!opts.skipFocus) document.getElementById("chatFollowupInput")?.focus();
+    }
+    document.getElementById("chatResetBtn").addEventListener("click", resetToEmptyChat);
     document.getElementById("openReaderBtn").addEventListener("click", () => openReaderModal("ancap"));
     document.getElementById("closeReaderBtn").addEventListener("click", closeReaderModal);
     document.getElementById("tabAncap").addEventListener("click", () => switchReaderTab("ancap"));
@@ -2233,7 +3191,43 @@
     document.getElementById("tabArticles").addEventListener("click", () => switchReaderTab("articles"));
     document.getElementById("readerLangCs").addEventListener("click", () => setLang("cs"));
     document.getElementById("readerLangEn").addEventListener("click", () => setLang("en"));
-    window.addEventListener("keydown", e => { if (e.key === "Escape") closeReaderModal(); });
+    document.getElementById("modeSearchBtn").addEventListener("click", () => setPaneMode("search"));
+    document.getElementById("modeChatBtn").addEventListener("click", () => setPaneMode("chat"));
+    document.getElementById("closeChatBtn").addEventListener("click", () => document.getElementById("chatModal").classList.remove("open"));
+    document.getElementById("chatModal").addEventListener("click", e => {
+      if (e.target.id === "chatModal") document.getElementById("chatModal").classList.remove("open");
+    });
+    document.getElementById("chatForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const inp = document.getElementById("chatInput");
+      const msg = inp.value.trim();
+      if (!msg) return;
+      const box = document.getElementById("chatMessages");
+      const uEl = document.createElement("div");
+      uEl.className = "chat-msg user";
+      uEl.textContent = msg;
+      box.appendChild(uEl);
+      inp.value = "";
+      const bEl = document.createElement("div");
+      bEl.className = "chat-msg bot";
+      bEl.textContent = "OK";
+      box.appendChild(bEl);
+      box.scrollTop = box.scrollHeight;
+    });
+
+    document.getElementById("helpBtn").addEventListener("click", () => document.getElementById("helpModal").classList.add("open"));
+    document.getElementById("closeHelpBtn").addEventListener("click", () => document.getElementById("helpModal").classList.remove("open"));
+    document.getElementById("helpModal").addEventListener("click", e => {
+      if (e.target.id === "helpModal") document.getElementById("helpModal").classList.remove("open");
+    });
+    window.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        closeReaderModal();
+        closeYtModal();
+        document.getElementById("helpModal").classList.remove("open");
+        document.getElementById("chatModal").classList.remove("open");
+      }
+    });
 
     let artDebounce = null;
     document.getElementById("artFilterInput").addEventListener("input", () => {
@@ -2251,13 +3245,6 @@
       }
     });
 
-    document.getElementById("advBtn").addEventListener("click", () => {
-      const d = document.getElementById("advDrawer");
-      const open = d.classList.toggle("open");
-      document.getElementById("advBtn").classList.toggle("active-toggle", open);
-      setTimeout(resizeCanvas, 20);
-    });
-
     function applyTheme(theme) {
       const t = theme === "light" ? "light" : "dark";
       document.documentElement.dataset.theme = t;
@@ -2270,41 +3257,27 @@
       const cur = document.documentElement.dataset.theme === "light" ? "light" : "dark";
       applyTheme(cur === "light" ? "dark" : "light");
     });
-    try { applyTheme(localStorage.getItem("urza_theme") || "dark"); } catch (_) { applyTheme("dark"); }
+    try { applyTheme(localStorage.getItem("urza_theme") || "light"); } catch (_) { applyTheme("light"); }
 
     document.getElementById("langBtnCs").addEventListener("click", () => setLang("cs"));
     document.getElementById("langBtnEn").addEventListener("click", () => setLang("en"));
-    document.getElementById("langSel").addEventListener("change", e => setLang(e.target.value));
-    function setK(val) {
-      const next = Math.max(1, Math.min(50, parseInt(val, 10) || 8));
+    function setK(val, skipQuery = false) {
+      const next = Math.max(4, Math.min(1000, parseInt(val, 10) || 8));
       state.k = next;
       document.getElementById("kInput").value = next;
-      rerunCurrentQuery();
+      try { localStorage.setItem("urza_k", String(next)); } catch (_) {}
+      if (!skipQuery) rerunCurrentQuery();
     }
     document.getElementById("kInput").addEventListener("change", e => setK(e.target.value));
     document.getElementById("kDecBtn").addEventListener("click", () => setK(state.k - 1));
     document.getElementById("kIncBtn").addEventListener("click", () => setK(state.k + 1));
-    document.getElementById("metricSel").addEventListener("change", e => { state.metric = e.target.value; rerunCurrentQuery(); });
-    document.getElementById("efInput").addEventListener("input", e => {
-      const v = Math.max(10, Math.min(200, parseInt(e.target.value, 10) || 64));
-      state.efSearch = v;
-      document.getElementById("efVal").textContent = v;
-    });
-    document.getElementById("efInput").addEventListener("change", () => rerunCurrentQuery());
-    document.getElementById("ragChunksInput").addEventListener("input", e => {
-      const v = Math.max(1, Math.min(8, parseInt(e.target.value, 10) || 6));
-      state.ragChunks = v;
-      document.getElementById("ragChunksVal").textContent = v;
-    });
-    document.getElementById("maxTokInput").addEventListener("input", e => {
-      const v = Math.max(64, Math.min(1024, parseInt(e.target.value, 10) || 256));
-      state.maxTokens = v;
-      document.getElementById("maxTokVal").textContent = v;
-    });
-    document.getElementById("llmFilterChk").addEventListener("change", e => { state.llmFilter = e.target.checked; });
-    document.getElementById("usePrefixChk").addEventListener("change", e => { state.usePrefix = e.target.checked; if (state.lastPayload?.mode === "text") rerunCurrentQuery(); });
-    document.getElementById("exclTitleChk").addEventListener("change", e => { state.excludeSameTitle = e.target.checked; if (state.queryChunkId !== null) rerunCurrentQuery(); });
-    document.getElementById("showSqlChk").addEventListener("change", e => { state.showSql = e.target.checked; document.getElementById("sqlPreview").classList.toggle("visible", state.showSql && !!state.lastPayload?.sql); });
+
+    try {
+      const savedLang = localStorage.getItem("urza_lang");
+      if (savedLang === "cs" || savedLang === "en") setLang(savedLang, true);
+      const savedK = localStorage.getItem("urza_k");
+      if (savedK) setK(savedK, true);
+    } catch (_) {}
 
     document.querySelectorAll(".chip").forEach(chip => {
       chip.addEventListener("click", () => {
@@ -2349,8 +3322,13 @@
         const rect = ws.getBoundingClientRect();
         if (rect.width <= 0) return;
         const pct = Math.max(25, Math.min(75, ((clientX - rect.left) / rect.width) * 100));
-        ws.style.setProperty("--map-col", `${pct.toFixed(2)}fr`);
-        ws.style.setProperty("--res-col", `${(100 - pct).toFixed(2)}fr`);
+        if (ws.classList.contains("swapped")) {
+          ws.style.setProperty("--res-col", `${pct.toFixed(2)}fr`);
+          ws.style.setProperty("--map-col", `${(100 - pct).toFixed(2)}fr`);
+        } else {
+          ws.style.setProperty("--map-col", `${pct.toFixed(2)}fr`);
+          ws.style.setProperty("--res-col", `${(100 - pct).toFixed(2)}fr`);
+        }
         resizeCanvas();
       };
       const endDrag = () => {
@@ -2365,6 +3343,24 @@
       window.addEventListener("touchmove", onMove, { passive: true });
       window.addEventListener("mouseup", endDrag);
       window.addEventListener("touchend", endDrag);
+    })();
+
+    (() => {
+      const ws = document.getElementById("workspace");
+      const btn = document.getElementById("swapColsBtn");
+      if (!ws || !btn) return;
+      let swapped = localStorage.getItem("colsSwapped") === "1";
+      const apply = () => {
+        ws.classList.toggle("swapped", swapped);
+        btn.classList.toggle("active-toggle", swapped);
+        resizeCanvas();
+      };
+      btn.addEventListener("click", () => {
+        swapped = !swapped;
+        localStorage.setItem("colsSwapped", swapped ? "1" : "0");
+        apply();
+      });
+      apply();
     })();
 
     (async () => {
