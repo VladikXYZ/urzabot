@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ask urzabot</title>
+  <title>Ask Urza(bot)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CclipPath id='r'%3E%3Crect x='2' y='2' width='60' height='60' rx='14'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url(%23r)'%3E%3Crect x='2' y='2' width='60' height='60' fill='%23111114'/%3E%3Cpolygon points='2,2 62,2 2,62' fill='%23facc15'/%3E%3C/g%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%23facc15' stroke-width='3'/%3E%3Crect x='16' y='21' width='32' height='22' rx='8' fill='%2309090b' stroke='%2322d3ee' stroke-width='2.5'/%3E%3Ccircle cx='25' cy='32' r='3.5' fill='%2322d3ee'/%3E%3Ccircle cx='39' cy='32' r='3.5' fill='%2322d3ee'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -28,10 +28,10 @@
       --yellow-ink: #000000;
       --orange: #f97316;
       --orange-dim: rgba(249, 115, 22, 0.16);
-      --yt: #f43f5e;
-      --yt-dim: rgba(244, 63, 94, 0.15);
-      --cyan: #38bdf8;
-      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --yt: #ff0033;
+      --yt-dim: rgba(255, 0, 51, 0.15);
+      --cyan: #22d3ee;
+      --cyan-dim: rgba(34, 211, 238, 0.14);
       --map-bg: #000000;
       --hud-bg: rgba(0, 0, 0, 0.88);
       --rag-bg: linear-gradient(135deg, rgba(34, 211, 238, 0.09), #0b0b0e);
@@ -64,10 +64,10 @@
       --yellow-ink: #09090b;
       --orange: #ea580c;
       --orange-dim: rgba(234, 88, 12, 0.13);
-      --yt: #e11d48;
-      --yt-dim: rgba(225, 29, 72, 0.12);
-      --cyan: #0284c7;
-      --cyan-dim: rgba(2, 132, 199, 0.14);
+      --yt: #dc2626;
+      --yt-dim: rgba(220, 38, 38, 0.12);
+      --cyan: #0891b2;
+      --cyan-dim: rgba(8, 145, 178, 0.14);
       --map-bg: #fafafa;
       --hud-bg: rgba(255, 255, 255, 0.92);
       --rag-bg: linear-gradient(135deg, rgba(8, 145, 178, 0.12), #ffffff);
@@ -118,230 +118,341 @@
       overflow: hidden;
     }
 
-    @media (max-width: 900px) {
-      body { overflow: auto; }
-    }
-
     a { color: var(--yellow); text-decoration: none; }
     a:hover { text-decoration: underline; color: var(--yellow-hover); }
 
-    header {
-      background: var(--black);
-      border-bottom: 1px solid var(--border);
-      padding: 0.5rem 1rem;
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 0.6rem;
-      z-index: 20;
+    :root {
+      --accent: #facc15;
+      --sidebar: var(--surface);
+      --shadow: 0 3px 14px rgb(0 0 0 / 5%), 0 1px 3px rgb(0 0 0 / 4%);
+      --secondary: var(--gray);
+      color-scheme: dark;
     }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      flex-shrink: 0;
+    html[data-theme="light"] {
+      --sidebar: #fafafa;
+      --secondary: #64646e;
+      color-scheme: light;
     }
-
-    .ancap-flag {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      background: linear-gradient(135deg, var(--yellow) 50%, #111114 50%);
-      border: 1.5px solid var(--yellow);
-      box-shadow: 0 0 12px rgba(250, 204, 21, 0.22);
-      flex-shrink: 0;
-    }
-
-    .brand-title {
-      font-size: 1.35rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      color: var(--white);
-    }
-    .brand-title span { color: var(--yellow); }
-
-    .search-bar {
-      flex: 1 1 320px;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      flex-wrap: wrap;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.42rem;
-      flex-wrap: wrap;
-      flex-shrink: 0;
-    }
-
-    #queryInput {
-      flex: 1 1 200px;
-      min-width: 140px;
-      background: var(--surface);
-      color: var(--white);
-      border: 1.5px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 0.54rem 0.82rem;
-      font-size: 0.91rem;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-    #queryInput::placeholder { color: var(--gray-dim); }
-    #queryInput:focus {
-      outline: none;
-      border-color: var(--yellow);
-      box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.16);
-    }
-
-    .k-box {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.2rem;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 0.2rem 0.28rem 0.2rem 0.5rem;
-      flex-shrink: 0;
-    }
-    .k-box label {
-      font-family: var(--mono);
-      font-size: 0.78rem;
-      font-weight: 800;
-      color: var(--yellow);
-      margin-right: 0.12rem;
-    }
-    .k-step-btn {
-      width: 24px;
-      height: 24px;
-      padding: 0;
-      justify-content: center;
-      border-radius: 7px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--text);
-      font-family: var(--mono);
-      font-size: 0.9rem;
-      font-weight: 800;
-      line-height: 1;
-    }
-    .k-step-btn:hover {
-      background: var(--yellow-dim);
-      border-color: var(--yellow);
-      color: var(--yellow);
-    }
-    #kInput {
-      width: 34px;
-      background: transparent;
-      border: none;
-      color: var(--white);
-      font-family: var(--mono);
-      font-size: 0.86rem;
-      font-weight: 700;
-      text-align: center;
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
-    #kInput::-webkit-outer-spin-button,
-    #kInput::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
-    }
-    #kInput:focus { outline: none; }
-
-    .lang-toggle {
-      display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 2px;
-      flex-shrink: 0;
-    }
-    .lang-toggle button {
-      border: none;
+    [hidden] { display: none !important; }
+    button, input, textarea { font: inherit; }
+    button, .btn-link {
       background: transparent;
       color: var(--gray);
-      padding: 0.35rem 0.6rem;
-      font-size: 0.77rem;
-      font-family: var(--mono);
-      font-weight: 800;
-      border-radius: 7px;
-    }
-    .lang-toggle button:hover { background: rgba(255, 255, 255, 0.05); color: var(--white); }
-    .lang-toggle button.active { background: var(--yellow); color: var(--black); }
-
-    button, .btn-link {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 0.52rem 0.82rem;
-      font-size: 0.83rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.12s ease;
-      white-space: nowrap;
       display: inline-flex;
       align-items: center;
-      gap: 0.32rem;
-      text-decoration: none;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 8px;
+      border: 0;
+      padding: 8px 11px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background .15s, color .15s;
     }
-    button:hover, .btn-link:hover {
-      background: var(--card-hover);
-      border-color: var(--gray);
-      text-decoration: none;
+    button:hover, .btn-link:hover { color: var(--white); background: var(--gray-bg); text-decoration: none; }
+    button:disabled { opacity: .5; cursor: wait; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .icon { width: 18px; height: 18px; flex: none; }
+    .icon-btn { width: 34px; height: 34px; padding: 0; }
+    .sm { padding: 6px 10px; font-size: 13px; }
+    .yellow-btn { color: var(--white); background: var(--yellow-dim); }
+    .red-btn { color: var(--yt); }
+    .orange-btn { color: var(--orange); }
+    header, .brand, .header-actions, .lang-toggle, .section-head, .thread-head {
+      display: flex;
+      align-items: center;
     }
-    button:disabled { opacity: 0.55; cursor: wait; }
-
-    button.primary { background: var(--yellow); color: var(--yellow-ink); border-color: var(--yellow); }
-    button.primary:hover { background: var(--yellow-hover); border-color: var(--yellow-hover); }
-
-    button.gray-solid { background: var(--gray-btn-bg); color: var(--white); border-color: var(--border-strong); }
-    button.gray-solid:hover { background: var(--gray-btn-hover); border-color: var(--gray); }
-
-    button.yellow-btn, .btn-link.yellow-btn {
-      background: var(--yellow-dim);
-      color: var(--yellow);
-      border-color: rgba(250, 204, 21, 0.42);
+    header {
+      justify-content: space-between;
+      background: var(--bg);
+      padding: 0 clamp(16px, 2.4vw, 42px);
+      min-height: 66px;
+      border-bottom: 1px solid var(--border);
     }
-    button.yellow-btn:hover, .btn-link.yellow-btn:hover { background: rgba(250, 204, 21, 0.24); color: var(--yellow-hover); }
-
-    button.orange-btn, .btn-link.orange-btn {
-      background: var(--orange-dim);
-      color: var(--orange);
-      border-color: rgba(249, 115, 22, 0.42);
+    .brand { color: var(--white); font-weight: 740; font-size: 21px; letter-spacing: -.045em; white-space: nowrap; }
+    .brand-suffix { font-weight: 500; color: var(--secondary); }
+    .flag {
+      width: 29px;
+      height: 29px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent) 50%, #111114 50%);
+      margin-right: 10px;
+      box-shadow: inset 0 0 0 1px rgb(161 161 170 / 15%);
     }
-    button.orange-btn:hover, .btn-link.orange-btn:hover { background: rgba(249, 115, 22, 0.26); color: #fb923c; }
-
-    button.red-btn, .btn-link.red-btn {
-      background: var(--yt-dim);
-      color: var(--yt);
-      border-color: rgba(255, 0, 51, 0.45);
+    .header-actions { gap: 5px; }
+    .header-actions .icon { width: 19px; height: 19px; }
+    #openReaderBtn { color: var(--text); font-weight: 600; }
+    .lang-toggle, #leftViewSwitch { background: var(--surface); padding: 3px; border-radius: 9px; gap: 2px; }
+    .header-actions .lang-toggle { margin: 0 10px; }
+    .lang-toggle button, #leftViewSwitch button { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 6px; }
+    .lang-toggle .active, #leftViewSwitch .active { background: var(--card); color: var(--white); box-shadow: 0 1px 4px #0002; }
+    html[data-theme="light"] [data-icon="sun"], html:not([data-theme="light"]) [data-icon="moon"],
+    .loading [data-icon="up"], #chatCard:not(.loading) [data-icon="stop"],
+    .view-map [data-icon="expand"], .workspace:not(.view-map) [data-icon="shrink"] { display: none; }
+    [popover] {
+      position: fixed;
+      inset: 56px 18px auto auto;
+      background: var(--card);
+      color: var(--text);
+      padding: 16px;
+      font-size: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 36px #0002;
+      max-height: calc(100dvh - 75px);
+      width: min(295px, 90vw);
     }
-    button.red-btn:hover, .btn-link.red-btn:hover { background: rgba(255, 0, 51, 0.24); }
-
-    button.cyan-btn {
-      background: var(--cyan-dim);
-      color: var(--cyan);
-      border-color: var(--cyan);
+    #leftViewSwitch { display: flex; margin: 10px 0; }
+    #leftViewSwitch button { flex: 1; }
+    #settings > button { width: 100%; justify-content: flex-start; }
+    #settings button.active-toggle { background: var(--yellow-dim); color: var(--text); }
+    #timingOption { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 14px 10px 0; border-top: 1px solid var(--border); cursor: pointer; }
+    #timingOption input { accent-color: var(--yellow); }
+    #timingBtn { margin-right: auto; font-size: 13px; padding-inline: 5px; }
+    #timingBtn[aria-expanded="true"] { color: var(--white); background: var(--surface); }
+    summary { cursor: pointer; }
+    .rag-steps {
+      position: relative;
+      display: grid;
+      gap: 6px;
+      padding: 12px 50px 12px clamp(16px, 2.4vw, 42px);
+      border-bottom: 1px solid var(--border);
+      background: var(--sidebar);
+      color: var(--secondary);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
     }
-    button.cyan-btn:hover { background: rgba(34, 211, 238, 0.24); }
-
-    button.sm, .btn-link.sm {
-      padding: 0.24rem 0.55rem;
-      font-size: 0.74rem;
-      border-radius: 7px;
+    .step-row { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
+    .rag-step { display: flex; align-items: center; gap: 6px; }
+    .rag-step-group { font-weight: 600; color: var(--text); width: 116px; }
+    .rag-step.active, .rag-step.done::before { color: var(--cyan); }
+    .rag-step.done::before { content: "✓"; }
+    #hideTimings { position: absolute; top: 6px; right: 12px; }
+    @media (max-width: 720px) {
+      .rag-steps { grid-template-columns: 2fr 3fr; font-size: 12px; padding-right: 36px; }
+      .step-row { flex-direction: column; align-items: start; gap: 3px; }
+      .rag-step-group { width: auto; }
+      #hideTimings { right: 4px; }
     }
+    #sourceSettings { width: fit-content; inset: auto; }
+    #sourceSettings:popover-open, .k-box { display: flex; align-items: center; gap: 12px; }
+    .k-box { gap: 0; border: 1px solid var(--border); border-radius: 8px; }
+    #kInput { width: 30px; text-align: center; border: none; background: none; appearance: textfield; }
+    #kInput::-webkit-inner-spin-button, #kInput::-webkit-outer-spin-button { appearance: none; }
+    #banner { display: none; background: var(--yellow-dim); padding: 8px 20px; font-size: 14px; }
 
-    button.active-toggle {
-      border-color: var(--yellow);
-      color: var(--yellow);
-      background: var(--yellow-dim);
+    /* The conversation and the source browser resize independently. */
+    .workspace {
+      --chat-width: minmax(360px, var(--chat-col, 65fr));
+      --side-width: minmax(360px, var(--res-col, 35fr));
+      display: grid;
+      grid-template-columns: var(--chat-width) 1px var(--side-width);
+      min-height: 0;
+      flex: 1;
     }
+    .workspace.swapped { grid-template-columns: var(--side-width) 1px var(--chat-width); }
+    .swapped .results-pane { order: -2; }
+    .swapped .split-handle { order: -1; }
+    .split-handle { position: relative; background: var(--border); cursor: col-resize; z-index: 1; touch-action: none; }
+    .split-handle::after { content: ""; position: absolute; inset: 0 -4px; }
+    .split-handle:hover, .split-handle.dragging { background: var(--yellow); }
+    .workspace:is(.view-map,.view-chat) { grid-template-columns: 1fr; }
+    :is(.view-map,.view-chat) .split-handle, .view-map #chatPane, .view-chat .results-pane { display: none; }
+    #chatPane {
+      min-width: 0;
+      min-height: 0;
+      padding: 24px clamp(24px, 4vw, 72px);
+      display: flex;
+      overflow: auto;
+      container-type: inline-size;
+    }
+    #chatCard { width: min(100%, 680px); margin-inline: auto; display: flex; flex-direction: column; }
+    #chatCard.empty { margin-block: auto; max-width: 620px; padding-bottom: 4vh; }
+    #chatCard.empty :is(.thread-head,#ragScrollArea), #chatCard:not(.empty) :is(.welcome,.suggestions) { display: none; }
+    .welcome { text-align: center; margin-bottom: 30px; }
+    h1 { font-size: clamp(30px, 6.5cqw, 42px); letter-spacing: -.048em; color: var(--white); font-weight: 690; line-height: 1.18; }
+    .welcome p { color: var(--secondary); font-size: 16px; margin: 12px auto 0; text-wrap: balance; }
+    #chatFollowupRow, #searchForm {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      transition: border-color .15s, box-shadow .15s;
+    }
+    #chatFollowupRow {
+      padding: 11px 12px 11px 22px;
+      border-radius: 21px;
+      box-shadow: var(--shadow);
+      align-items: flex-end;
+    }
+    #chatFollowupRow:focus-within, #searchForm:focus-within { border-color: var(--yellow); box-shadow: 0 0 0 3px var(--yellow-dim); }
+    #chatFollowupInput, #queryInput {
+      background: none;
+      color: var(--white);
+      min-width: 0;
+      flex: 1;
+      outline: none;
+      border: 0;
+      resize: none;
+    }
+    #chatFollowupInput { padding: 10px 0; font-size: 17px; line-height: 24px; max-height: 150px; }
+    ::placeholder { color: var(--gray-dim); }
+    #chatSendBtn { background: var(--accent); color: #09090b; width: 44px; height: 44px; padding: 0; border-radius: 14px; }
+    #chatSendBtn:hover { background: #fde047; }
+    #chatSendBtn .icon { width: 23px; height: 23px; }
+    .suggestions { display: grid; margin: 22px 10px 0; }
+    .suggestions button { padding: 13px 10px; font-weight: 400; gap: 14px; text-align: left; font-size: 15px; }
+    .suggestions button + button { border-top: 1px solid var(--border); border-radius: 0; }
+    .suggestions button:hover { border-radius: 8px; }
+    .suggestions .icon { color: var(--gray-dim); }
+    .suggestions [data-icon="diagonal"] { margin-left: auto; width: 16px; }
+    .thread-head { justify-content: end; flex-wrap: wrap; gap: 6px; color: var(--secondary); font-size: 13px; }
+    #ragScrollArea { flex: 1; overflow-y: auto; padding: 24px 12px; }
+    .chat-thread { display: flex; flex-direction: column; gap: 22px; }
+    .chat-bot-row { display: flex; align-items: flex-start; gap: 12px; }
+    #ragBotRow { margin-top: 22px; }
+    .chat-msg { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+    .chat-msg.user { align-self: flex-end; background: var(--surface); border-radius: 20px 20px 4px 20px; padding: 12px 18px; max-width: 90%; }
+    .chat-avatar, .chat-avatar-fallback { width: 38px; height: 38px; border-radius: 50%; flex: none; }
 
+    .results-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      overflow: auto;
+      background: var(--sidebar);
+      container-type: inline-size;
+    }
+    #mapPane, .sources { padding: 18px clamp(16px, 5cqw, 34px); }
+    #mapPane { border-bottom: 1px solid var(--border); }
+    .stack-flipped #mapPane { order: 1; border-top: 1px solid var(--border); border-bottom: 0; }
+    .section-head { margin: 0 -7px 10px 0; }
+    .section-head h2 { font-size: 18px; font-weight: 650; color: var(--white); letter-spacing: -.025em; margin-right: auto; }
+    .section-head button { color: var(--secondary); }
+    .plot {
+      position: relative;
+      height: clamp(155px, 25vh, 260px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      background: radial-gradient(circle, var(--border) .85px, transparent 1px) center / 17px 17px var(--card);
+    }
+    #mapCanvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+    #mapCanvas:active { cursor: grabbing; }
+    .zoom { position: absolute; bottom: 10px; right: 10px; display: grid; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+    .zoom button { width: 28px; height: 28px; padding: 0; }
+    .zoom .icon { width: 15px; }
+    #mapTooltip {
+      display: none;
+      position: absolute;
+      background: var(--card);
+      max-width: min(250px, 95%);
+      border: 1px solid var(--border);
+      pointer-events: none;
+      box-shadow: var(--shadow);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+    #mapFallback { position: absolute; inset: 0; background: var(--card); display: flex; justify-content: center; align-items: center; color: var(--secondary); font-size: 14px; }
+    #retryMap { text-decoration: underline; }
+    .plot:has(#mapFallback:not([hidden])) { height: 66px; }
+    #mapPane:has(#mapFallback:not([hidden])) .section-head button { display: none; }
+    #mapTooltip div { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .map-legend { display: grid; grid-template-columns: repeat(2, 1fr); margin: 10px -5px -5px; gap: 1px 5px; }
+    .chip { justify-content: start; font-size: 13px; font-weight: 450; padding: 5px; gap: 8px; }
+    .chip:not(.active) { text-decoration: line-through; color: var(--gray-dim); }
+    [data-cat="ancap"] { --dot: #facc15; }
+    [data-cat="anag"] { --dot: #a1a1aa; }
+    [data-cat="article"] { --dot: #f97316; }
+    [data-cat="yt"] { --dot: #ff0033; }
+    .chip::before, .res-badges::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+    .chip:not(.active)::before { background: transparent; box-shadow: inset 0 0 0 1px var(--gray-dim); }
+    .view-map .results-pane { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) clamp(360px, 34%, 600px); }
+    .view-map #mapPane { display: flex; flex-direction: column; border: 0; padding: 18px 24px; background: var(--bg); order: 0; }
+    .view-map .plot { flex: 1; min-height: 260px; }
+    .view-map .map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .view-map .sources { padding-inline: 20px; }
+
+    .sources { min-height: 260px; flex: 1; display: flex; flex-direction: column; padding-bottom: 0; }
+    #searchForm { padding: 4px 5px 4px 14px; border-color: var(--border); border-radius: 11px; color: var(--gray-dim); }
+    #queryInput { font-size: 14px; }
+    #searchBtn { color: var(--gray-dim); }
+    #resultsScroll { overflow-y: auto; margin: 4px -10px 0 0; padding-right: 10px; flex: 1; }
+    #resultsList > .muted { padding-top: 16px; }
+    .result-card, #ragCard { padding: 17px 0; overflow-wrap: anywhere; }
+    .result-card + .result-card { border-top: 1px solid var(--border); }
+    .res-head, .res-badges, .res-footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .res-head { justify-content: space-between; font-size: 12px; color: var(--secondary); margin-bottom: 6px; }
+    .res-badges { font-weight: 500; }
+    .res-head time { color: var(--gray-dim); }
+    .res-title { color: var(--white); font-size: 16px; font-weight: 620; line-height: 1.4; margin-bottom: 4px; letter-spacing: -.012em; }
+    .res-subtitle { font-size: 14px; margin-bottom: 5px; }
+    .excerpt { font-size: 14px; color: var(--gray); line-height: 1.55; }
+    .excerpt summary { list-style: none; }
+    .excerpt summary::-webkit-details-marker { display: none; }
+    .excerpt:not([open]) :is(.passage,.res-subtitle) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .excerpt:not([open]) .res-subtitle { -webkit-line-clamp: 2; }
+    .excerpt[open] .passage { white-space: pre-wrap; }
+    .excerpt summary:hover { color: var(--white); }
+    .res-footer { margin: 9px -6px -4px; gap: 4px; }
+    .res-footer button { padding: 5px 6px; gap: 6px; font-size: 12px; font-weight: 550; color: var(--text-muted); }
+    .res-footer .icon { width: 15px; height: 15px; }
+    .res-footer button:last-child:not(:only-child) { margin-left: auto; color: var(--secondary); }
+    #nearestDivider { font-weight: 600; font-size: 13px; border-top: 1px solid var(--border); padding-top: 16px; }
+    #ragCard[hidden] + #nearestDivider { border: 0; }
+    .result-card.filter-dropped:not(:hover) { opacity: .6; }
+    .openjev-badge { font-size: 11px; }
+
+    @container (max-width: 355px) {
+      .map-legend { grid-template-columns: auto auto; }
+      .chip { font-size: 11px; gap: 5px; }
+    }
+    @media (max-width: 820px) {
+      body { height: auto; min-height: 100dvh; overflow: auto; }
+      header { min-height: 58px; padding: 0 14px; }
+      .brand { font-size: 18px; }
+      .flag { width: 24px; height: 24px; margin-right: 7px; }
+      .header-actions { gap: 1px; }
+      #openReaderBtn { padding: 8px; }
+      #openReaderBtn span, .split-handle, #swapColsBtn { display: none; }
+      .header-actions .lang-toggle { margin: 0 4px; }
+      .lang-toggle button { padding: 5px 7px; }
+      .workspace, .view-map .results-pane { display: flex; flex-direction: column; }
+      #chatPane { padding: 24px 20px; flex: 1 0 auto; min-height: min(70svh, 620px); }
+      #chatCard.empty { padding-block: 10px; }
+      #chatCard:not(.empty) { height: 72dvh; }
+      .view-chat #chatPane { min-height: calc(100dvh - 58px); }
+      .view-map .plot { height: 60svh; flex: none; }
+      .results-pane { border-top: 1px solid var(--border); overflow: visible; }
+      #resultsScroll { overflow: visible; }
+      .sources { flex: auto; min-height: 0; padding-bottom: 18px; }
+      .stack-flipped .sources #resultsScroll { overflow: auto; max-height: 48vh; }
+      #queryInput { font-size: 16px; }
+      #mapPane, .sources { padding-inline: 20px; }
+      .welcome { margin-bottom: 24px; }
+      .welcome p { font-size: 14px; margin-top: 8px; }
+      #chatFollowupRow { padding: 8px 8px 8px 15px; border-radius: 18px; }
+      #chatFollowupInput { font-size: 16px; }
+      .suggestions { margin: 14px 0 0; }
+      .suggestions button { font-size: 14px; gap: 10px; padding: 12px 4px; }
+    }
+    @media (max-width: 420px) {
+      header { padding: 0 10px; }
+      .brand { font-size: 16px; }
+      .header-actions .icon-btn, #openReaderBtn { width: 30px; }
+      .header-actions .icon { width: 17px; }
+      .header-actions .lang-toggle { margin: 0 2px; }
+      .lang-toggle button { padding-inline: 5px; }
+      #mapPane, .sources, #chatPane { padding-inline: 15px; }
+    }
+    @media (max-width: 355px) {
+      .brand-suffix { display: none; }
+      .chip { font-size: 11px; padding-inline: 3px; }
+    }
     .status-pills { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 
     .pill {
@@ -364,31 +475,6 @@
 
     .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 
-    #advDrawer {
-      display: none;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 0.8rem 1.05rem;
-      z-index: 15;
-    }
-    #advDrawer.open { display: block; }
-
-    .adv-grid {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.8rem 1.05rem;
-      font-size: 0.82rem;
-    }
-    .ctrl { display: flex; align-items: center; gap: 0.4rem; }
-    .ctrl label {
-      color: var(--gray);
-      font-size: 0.73rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
     select, input[type="number"].adv-num, input[type="text"].filter-inp {
       background: var(--black);
       color: var(--white);
@@ -398,503 +484,6 @@
       font-size: 0.82rem;
       font-family: inherit;
     }
-    input[type="number"].adv-num { width: 64px; font-family: var(--mono); }
-
-    .range-wrap {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-    }
-    .range-val {
-      font-family: var(--mono);
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--yellow);
-      min-width: 2.3rem;
-      text-align: right;
-    }
-    input[type="range"].sleek-slider {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 96px;
-      height: 5px;
-      border-radius: 999px;
-      background: var(--border-strong);
-      outline: none;
-      cursor: pointer;
-    }
-    input[type="range"].sleek-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: var(--yellow);
-      border: 2px solid var(--black);
-      box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
-      transition: transform 0.12s ease, background 0.12s ease;
-    }
-    input[type="range"].sleek-slider::-webkit-slider-thumb:hover {
-      transform: scale(1.16);
-      background: var(--yellow-hover);
-    }
-    input[type="range"].sleek-slider::-moz-range-thumb {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: var(--yellow);
-      border: 2px solid var(--black);
-      cursor: pointer;
-    }
-
-    .adv-models-bar {
-      margin-top: 0.65rem;
-      padding-top: 0.6rem;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-    .adv-models-label {
-      color: var(--gray);
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.22rem 0.56rem;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--black);
-      color: var(--gray-dim);
-      font-size: 0.75rem;
-      font-weight: 700;
-      cursor: pointer;
-      user-select: none;
-    }
-    .chip.active.ancap { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
-    .chip.active.anag { background: var(--gray-bg); border-color: var(--gray); color: var(--text); }
-    .chip.active.article { background: var(--orange-dim); border-color: var(--orange); color: var(--orange); }
-    .chip.active.yt { background: var(--yt-dim); border-color: var(--yt); color: var(--yt); }
-
-    .check { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--gray); cursor: pointer; user-select: none; }
-    .check input { accent-color: var(--yellow); }
-
-    .sql-preview {
-      margin-top: 0.65rem;
-      background: var(--black);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.5rem 0.75rem;
-      font-family: var(--mono);
-      font-size: 0.74rem;
-      color: var(--yellow);
-      white-space: pre-wrap;
-      overflow-x: auto;
-      display: none;
-    }
-    .sql-preview.visible { display: block; }
-
-    #banner {
-      display: none;
-      padding: 0.55rem 1.05rem;
-      font-size: 0.83rem;
-      border-bottom: 1px solid var(--yellow);
-      background: var(--yellow-dim);
-      color: var(--banner-text);
-    }
-
-    .workspace {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(320px, var(--map-col, 55fr)) 6px minmax(300px, var(--res-col, 45fr));
-    }
-    .workspace.swapped {
-      grid-template-columns: minmax(300px, var(--res-col, 45fr)) 6px minmax(320px, var(--map-col, 55fr));
-    }
-    .workspace.swapped .results-pane { order: 1; }
-    .workspace.swapped .split-handle { order: 2; }
-    .workspace.swapped .left-col { order: 3; }
-
-    .left-col {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      min-height: 0;
-      background: var(--bg);
-    }
-    .left-topbar {
-      padding: 0.45rem 0.75rem;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      flex-shrink: 0;
-    }
-    .chat-pane {
-      flex: 1 1 46%;
-      min-height: 180px;
-      display: flex;
-      flex-direction: column;
-      padding: 0.6rem 0.75rem;
-      border-bottom: 1px solid var(--border);
-      overflow: hidden;
-      background: var(--bg);
-    }
-    .chat-pane .rag-card {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      margin-bottom: 0;
-    }
-    .left-col.stack-flipped .chat-pane { order: 3; border-bottom: none; border-top: 1px solid var(--border); }
-    .left-col.stack-flipped .map-pane { order: 2; }
-    .left-col.view-map .chat-pane { display: none; }
-    .left-col.view-map .map-pane { flex: 1 1 100%; }
-    .left-col.view-chat .map-pane { display: none; }
-    .left-col.view-chat .chat-pane { flex: 1 1 100%; border-bottom: none; border-top: none; }
-
-    .split-handle {
-      background: var(--border);
-      cursor: col-resize;
-      position: relative;
-      transition: background 0.14s ease;
-      user-select: none;
-      touch-action: none;
-    }
-    .split-handle::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 2px;
-      height: 36px;
-      border-radius: 999px;
-      background: var(--gray-dim);
-      opacity: 0.7;
-    }
-    .split-handle:hover, .split-handle.dragging {
-      background: var(--yellow);
-    }
-    .split-handle:hover::after, .split-handle.dragging::after {
-      background: var(--black);
-      opacity: 1;
-    }
-
-    @media (max-width: 900px) {
-      .workspace { grid-template-columns: 1fr; display: flex; flex-direction: column; }
-      .split-handle { display: none; }
-      .map-pane { height: 46vh; min-height: 300px; border-right: none; border-bottom: 1px solid var(--border); }
-      .results-pane { overflow: visible !important; }
-    }
-
-    .map-pane {
-      position: relative;
-      flex: 1 1 54%;
-      min-width: 0;
-      min-height: 200px;
-      background: var(--map-bg);
-      overflow: hidden;
-    }
-    #mapCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
-    #mapCanvas:active { cursor: grabbing; }
-
-    .map-hud-top {
-      position: absolute;
-      top: 0.7rem; left: 0.7rem; right: 0.7rem;
-      display: flex; justify-content: space-between; align-items: center;
-      pointer-events: none; gap: 0.45rem; flex-wrap: wrap;
-    }
-    .map-hud-group { display: flex; align-items: center; gap: 0.4rem; pointer-events: auto; }
-    .map-hud-bottom-right {
-      position: absolute;
-      bottom: 0.7rem; right: 0.7rem;
-      display: flex; align-items: center; gap: 0.4rem;
-      z-index: 6;
-    }
-
-    .map-legend {
-      position: absolute;
-      bottom: 0.7rem; left: 0.7rem;
-      max-width: calc(100% - 1.4rem);
-      display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;
-      background: var(--hud-bg);
-      backdrop-filter: blur(6px);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 0.34rem 0.78rem;
-      font-size: 0.74rem; color: var(--gray);
-    }
-    .legend-item { display: inline-flex; align-items: center; gap: 0.32rem; font-weight: 600; }
-
-    .map-tooltip {
-      position: absolute; pointer-events: none;
-      background: var(--hud-bg);
-      border: 1px solid var(--yellow);
-      border-radius: 9px; padding: 0.45rem 0.68rem;
-      font-size: 0.78rem; max-width: 300px;
-      display: none; z-index: 12;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-    }
-    .map-pane .chip { font-size: 1.125rem; padding: 0.36rem 0.78rem; }
-    .map-pane .map-legend { font-size: 1.11rem; }
-    .map-pane .map-tooltip { font-size: 1.17rem; max-width: 420px; }
-    .map-pane button.sm { font-size: 1.11rem; padding: 0.34rem 0.72rem; }
-    .map-style-switch {
-      display: inline-flex;
-      background: var(--hud-bg);
-      backdrop-filter: blur(6px);
-      border: 1px solid var(--border-strong);
-      border-radius: 9px;
-      padding: 2px;
-      gap: 2px;
-    }
-    .map-style-switch button {
-      border: none;
-      background: transparent;
-      color: var(--gray);
-      padding: 0.24rem 0.56rem;
-      font-size: 0.86rem;
-      font-weight: 600;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-    .map-style-switch button.active {
-      background: var(--yellow-dim);
-      color: var(--yellow);
-      box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.38);
-    }
-
-    .results-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg); }
-    .results-topbar {
-      padding: 0.6rem 1rem;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: flex-start;
-      gap: 1rem; flex-wrap: wrap;
-    }
-    .results-settings-bar {
-      padding: 0.45rem 1rem;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
-    }
-    .pane-top .search-bar {
-      flex: 0 0 auto;
-    }
-    .mode-switch {
-      display: inline-flex;
-      background: var(--bg);
-      border: 1px solid var(--border-strong);
-      border-radius: 9px;
-      padding: 2px;
-      gap: 2px;
-      flex-shrink: 0;
-    }
-    .mode-switch button {
-      border: none;
-      background: transparent;
-      color: var(--gray);
-      padding: 0.28rem 0.72rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-    .mode-switch button.active {
-      background: var(--cyan-dim);
-      color: var(--cyan);
-      box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.35);
-    }
-    .pane-top {
-      flex: 0 0 auto;
-      max-height: 44%;
-      overflow-y: auto;
-      padding: 0.7rem 1rem 0.65rem;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-    }
-    .pane-top.chat-active {
-      flex: 1 1 54%;
-      max-height: 62%;
-      min-height: 210px;
-      overflow: hidden;
-    }
-    .pane-top.chat-active .rag-card {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      margin-bottom: 0;
-    }
-    .rag-scroll-area {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
-    #ragHeadActions:empty { display: none; }
-    .results-pane .rag-steps { font-size: 0.875rem; }
-    .results-pane .mode-switch button { font-size: 0.975rem; }
-    .results-pane .results-settings-bar,
-    .results-pane .results-settings-bar button,
-    .results-pane .k-box label,
-    .results-pane .k-box input,
-    .results-pane .lang-toggle button { font-size: 0.98rem; }
-    .results-pane .search-bar { align-items: stretch; flex-wrap: nowrap; }
-    .results-pane .search-bar input { font-size: 1.1rem; padding: 0.52rem 0.85rem; }
-    .results-pane #searchBtn {
-      font-size: 1.1rem;
-      padding: 0.52rem 1rem;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .results-pane .rag-query-line { font-size: 1.18rem; }
-    .results-pane .rag-chunk-preview { font-size: 1rem; }
-    .results-pane .rag-body,
-    .results-pane .chat-msg { font-size: 1.1rem; }
-    .results-pane .res-title { font-size: 1.11rem; }
-    .results-pane .res-subtitle { font-size: 0.96rem; }
-    .results-pane .res-text { font-size: 1.04rem; }
-    .results-pane .res-meta,
-    .results-pane .nearest-divider,
-    .results-pane .pill,
-    .results-pane button.sm,
-    .results-pane .btn-link.sm,
-    .results-pane .muted { font-size: 0.95rem; }
-    .results-pane #chatFollowupInput { font-size: 1.1rem; padding: 0.5rem 0.8rem; border-radius: 9px; }
-    .results-pane #chatSendBtn,
-    .results-pane #chatResetBtn {
-      font-size: 1.1rem;
-      padding: 0.5rem 0.9rem;
-      border-radius: 9px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .results-pane #chatCountPill { font-size: 0.95rem; padding: 0.35rem 0.65rem; }
-    .pane-top.chat-active .rag-head:has(#ragExtraBadges:empty) { display: none; }
-    .results-pane #advDrawer .adv-grid,
-    .results-pane #advDrawer .ctrl label,
-    .results-pane #advDrawer select { font-size: 0.95rem; }
-
-    .pane-bottom {
-      flex: 1 1 46%;
-      min-height: 150px;
-      overflow-y: auto;
-      padding: 0.65rem 1rem 1.4rem;
-    }
-
-    /* RAG card + interactive stepper */
-    .rag-card {
-      background: var(--rag-bg);
-      border: 1.5px solid var(--cyan);
-      border-radius: var(--radius);
-      padding: 0.85rem 0.95rem;
-      margin-bottom: 0.85rem;
-      display: none;
-    }
-    .rag-card.visible { display: block; }
-    .rag-card.search-mode {
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-    }
-    .rag-card.loading { box-shadow: 0 0 22px rgba(34, 211, 238, 0.18); }
-
-    .rag-query-line {
-      font-size: 0.94rem;
-      font-weight: 700;
-      color: var(--white);
-      margin-bottom: 0.45rem;
-      word-break: break-word;
-    }
-    .rag-card.search-mode .rag-query-line { margin-bottom: 0; }
-    .rag-chunk-preview {
-      margin-top: 0.3rem;
-      font-size: 0.8rem;
-      font-weight: 400;
-      color: var(--gray);
-      white-space: pre-wrap;
-    }
-    .chat-bot-row {
-      display: flex;
-      align-items: flex-end;
-      gap: 0.45rem;
-      align-self: flex-start;
-      max-width: 92%;
-    }
-    .chat-avatar {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      object-fit: cover;
-      flex-shrink: 0;
-      border: 1.5px solid var(--cyan);
-      background: var(--surface);
-    }
-    .chat-avatar-fallback {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      border: 1.5px solid var(--cyan);
-      background: var(--cyan-dim);
-      font-size: 1rem;
-    }
-    .chat-thread {
-      display: none;
-      flex-direction: column;
-      gap: 0.55rem;
-      margin: 0.25rem 0;
-      padding: 0.15rem 0.1rem;
-      max-height: none;
-      overflow-y: visible;
-    }
-    .rag-answer-section .rag-body.chat-msg.bot {
-      max-width: 88%;
-      margin-top: 0.2rem;
-    }
-    .rag-answer-section {
-      margin-top: 0.5rem;
-      padding-top: 0.55rem;
-      border-top: 1px solid rgba(34, 211, 238, 0.22);
-    }
-
-    .rag-head { display: flex; align-items: center; justify-content: flex-start; gap: 0.6rem; flex-wrap: nowrap; margin-bottom: 0.5rem; }
-    .rag-head:has(#ragExtraBadges:empty):has(#ragDateBadge:empty) { display: none; }
-    .rag-steps { display: flex; flex-direction: column; align-items: flex-start; gap: 0.28rem; font-family: var(--mono); font-size: 0.7rem; }
-    .rag-step-row { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-    .rag-step-group { color: var(--gray); font-weight: 600; min-width: 7.4rem; }
-
-    .rag-step {
-      display: inline-flex; align-items: center; gap: 0.28rem;
-      padding: 0.15rem 0.45rem; border-radius: 6px;
-      background: var(--step-bg); border: 1px solid var(--border);
-      color: var(--gray-dim); transition: all 0.2s ease;
-    }
-    .rag-step.active { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
-    .rag-step.done { border-color: rgba(34, 211, 238, 0.38); color: var(--text); background: rgba(34, 211, 238, 0.08); }
     .pill.cyan { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
     .pill.red { border-color: rgba(255, 0, 51, 0.45); color: var(--yt); background: var(--yt-dim); }
 
@@ -907,17 +496,6 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    .rag-progress-wrap { display: none; margin-bottom: 0.6rem; }
-    .rag-progress-wrap.visible { display: block; }
-    .rag-progress-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--gray); margin-bottom: 0.3rem; font-family: var(--mono); }
-    .rag-progress-track { width: 100%; height: 5px; background: var(--black); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-    .rag-progress-fill {
-      height: 100%; width: 0%;
-      background: linear-gradient(90deg, #0891b2, var(--cyan), #67e8f9);
-      background-size: 200% 100%;
-      animation: shimmer-bar 1.8s linear infinite;
-      transition: width 0.25s ease;
-    }
     @keyframes shimmer-bar { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
     .skeleton-lines { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 200px; min-height: 20px; padding: 0; }
@@ -932,63 +510,12 @@
       background-size: 200% 100%;
     }
 
-    .rag-body { font-size: 0.88rem; color: var(--white); white-space: pre-wrap; word-break: break-word; line-height: 1.55; }
     .stream-cursor {
       display: inline-block; width: 8px; height: 1em; background: var(--cyan);
       vertical-align: -2px; margin-left: 2px; border-radius: 2px;
       animation: blink 0.8s steps(2, start) infinite;
     }
     @keyframes blink { to { visibility: hidden; } }
-
-    .query-banner {
-      background: var(--surface);
-      border: 1px solid rgba(250, 204, 21, 0.4);
-      border-radius: var(--radius);
-      padding: 0.7rem 0.85rem;
-      margin-bottom: 0.8rem;
-    }
-    .query-banner-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
-
-    .result-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 0.78rem 0.88rem;
-      margin-bottom: 0.62rem;
-      transition: border-color 0.12s ease, background 0.12s ease;
-    }
-    .result-card.src-ancap { border-left: 3px solid var(--yellow); }
-    .result-card.src-article { border-left: 3px solid var(--orange); }
-    .result-card.src-anag { border-left: 3px solid var(--gray); }
-    .result-card.src-yt { border-left: 3px solid var(--yt); }
-    .result-card:hover, .result-card.hovered { background: var(--card-hover); border-color: rgba(250, 204, 21, 0.55); }
-    .result-card.src-article:hover, .result-card.src-article.hovered { border-color: rgba(249, 115, 22, 0.55); }
-    .result-card.src-anag:hover, .result-card.src-anag.hovered { border-color: rgba(161, 161, 170, 0.55); }
-    .result-card.src-yt:hover, .result-card.src-yt.hovered { border-color: rgba(255, 0, 51, 0.55); }
-    .result-card.filter-kept { border-left-width: 4px; box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.16); }
-    .result-card.filter-dropped { opacity: 0.42; }
-    .result-card.filter-dropped:hover, .result-card.filter-dropped.hovered { opacity: 0.65; }
-
-    .nearest-divider {
-      display: none;
-      align-items: center;
-      gap: 0.65rem;
-      margin: 0.25rem 0 0.7rem;
-      color: var(--gray);
-      font-size: 0.76rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-    .nearest-divider.visible { display: flex; }
-    .nearest-divider::before,
-    .nearest-divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-    #searchBtn { min-width: 92px; text-align: center; }
 
     #helpModal {
       position: fixed; inset: 0; z-index: 60;
@@ -1002,12 +529,10 @@
       border-radius: 14px; padding: 1.6rem 1.85rem; color: var(--text);
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
-    .help-card h2 { font-size: 1.65rem; color: var(--white); margin-bottom: 0.85rem; }
-    .help-card h3 { font-size: 1.29rem; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.05em; margin: 1.2rem 0 0.5rem; }
-    .help-card ul { padding-left: 1.4rem; font-size: 1.28rem; line-height: 1.55; color: var(--text-muted); }
-    .help-card li { margin-bottom: 0.45rem; }
-    .help-card .pill { font-size: 1.05rem; padding: 0.3rem 0.7rem; }
-    .help-card #closeHelpBtn { font-size: 1.08rem; padding: 0.42rem 0.85rem; }
+    .help-card h2 { font-size: 1.35rem; letter-spacing: -.025em; }
+    .help-card h3 { font-size: 1rem; margin: 20px 0 6px; }
+    .help-card ul { padding-left: 1.25rem; font-size: .92rem; color: var(--gray); }
+    .help-card li { margin-bottom: 6px; }
 
     #ytModal {
       position: fixed; inset: 0; z-index: 65;
@@ -1033,87 +558,12 @@
       position: absolute; inset: 0; width: 100%; height: 100%; border: none;
     }
 
-    #chatModal {
-      position: fixed; inset: 0; z-index: 60;
-      background: var(--modal-bg);
-      display: none; align-items: center; justify-content: center; padding: 1.25rem;
-    }
-    #chatModal.open { display: flex; }
-    .chat-card {
-      max-width: 640px; width: 100%; height: 72vh; max-height: 680px;
-      background: var(--card); border: 1px solid var(--border-strong);
-      border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    }
-    .chat-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-      padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface);
-    }
-    .chat-messages {
-      flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem;
-    }
-    .chat-msg {
-      max-width: 82%; padding: 0.6rem 0.85rem; border-radius: 12px;
-      font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
-    }
-    .chat-msg.user {
-      align-self: flex-end; background: var(--cyan-dim); color: var(--white);
-      border: 1px solid var(--cyan);
-    }
-    .chat-msg.bot {
-      align-self: flex-start; background: var(--surface); color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .chat-form {
-      display: flex; gap: 0.5rem; padding: 0.75rem 1rem;
-      border-top: 1px solid var(--border); background: var(--surface);
-    }
-    .chat-form input {
-      flex: 1; background: var(--bg); color: var(--white);
-      border: 1px solid var(--border-strong); border-radius: 10px;
-      padding: 0.55rem 0.8rem; font-size: 0.88rem; outline: none;
-    }
-    .chat-form input:focus { border-color: var(--cyan); }
-
     .embed-viewer { display: none; flex-direction: column; flex: 1; min-height: 0; background: var(--bg); }
     .embed-toolbar {
       display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
       padding: 0.5rem 0.9rem; border-bottom: 1px solid var(--border); background: var(--surface);
     }
     .embed-frame { width: 100%; flex: 1; border: none; background: #ffffff; }
-
-    .res-head { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.38rem; }
-    .res-badges { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-    .score-area { display: flex; align-items: center; gap: 0.45rem; font-family: var(--mono); font-size: 0.78rem; color: var(--white); }
-    .score-bar { width: 72px; height: 6px; background: var(--black); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-    .score-fill { height: 100%; background: linear-gradient(90deg, #a1a1aa, var(--yellow)); border-radius: 999px; }
-
-    .res-title { font-size: 0.89rem; font-weight: 700; color: var(--white); margin-bottom: 0.22rem; }
-    .res-subtitle { font-size: 0.77rem; color: var(--yellow); margin-bottom: 0.32rem; font-weight: 600; }
-    .res-text { font-size: 0.83rem; color: var(--text-muted); white-space: pre-wrap; word-break: break-word; }
-    .res-text.expandable, .res-text-en.expandable {
-      cursor: pointer;
-      border-radius: 6px;
-      transition: background 0.12s ease;
-    }
-    .res-text.expandable:hover, .res-text-en.expandable:hover {
-      background: rgba(250, 204, 21, 0.05);
-    }
-    .expand-hint {
-      color: var(--yellow);
-      font-family: var(--mono);
-      font-size: 0.74rem;
-      margin-left: 0.25rem;
-      opacity: 0.85;
-    }
-    .res-text-en {
-      margin-top: 0.42rem; padding-top: 0.42rem;
-      border-top: 1px dashed var(--border-strong);
-      font-size: 0.8rem; color: var(--gray);
-      white-space: pre-wrap; word-break: break-word;
-    }
-    .res-footer { margin-top: 0.5rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
-    .res-actions { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
 
     /* Fullscreen Book Reader & Articles Library Modal */
     #readerModal {
@@ -1172,7 +622,8 @@
     }
 
     @media (max-width: 820px) {
-      .reader-body { grid-template-columns: 1fr; }
+      .reader-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 30%) minmax(0, 1fr); }
+      .reader-body .reader-content { padding: 18px; }
       .reader-sidebar { max-height: 36vh; border-right: none !important; border-bottom: 1px solid var(--border); }
     }
 
@@ -1320,188 +771,134 @@
 
     .muted { color: var(--gray); font-size: 0.82rem; }
 
-    /* Library modal 1.3x text scale */
-    #readerModal .reader-tabs button,
-    #readerModal button.sm,
-    #readerModal .btn-link.sm,
-    #readerModal .pill,
-    #readerModal input,
-    #readerModal .muted { font-size: 1rem; }
-    #readerModal .toc-ch-title { font-size: 1.06rem; }
-    #readerModal .toc-sub { font-size: 1rem; }
-    #readerModal .reader-book-label { font-size: 0.98rem; }
-    #readerModal .reader-h1 { font-size: 2.05rem; }
-    #readerModal .reader-h2 { font-size: 1.42rem; }
-    #readerModal .reader-prose { font-size: 1.3rem; }
-    #readerModal .art-row span { font-size: 1.14rem !important; }
-    #readerModal .art-date { font-size: 0.96rem !important; }
   </style>
 </head>
 <body>
   <header>
-    <div></div>
-    <div class="brand-title">Ask <span>URZA(bot)</span></div>
-    <div class="header-actions" style="justify-self:end;">
-      <button type="button" id="helpBtn" title="How to use Ask URZA(bot)">?</button>
-      <button type="button" id="themeToggleBtn" title="Toggle light / dark mode" aria-label="Toggle light / dark mode">☀</button>
+    <div class="brand"><span class="flag"></span>Ask Urza<span class="brand-suffix">(bot)</span></div>
+    <div class="header-actions">
+      <button id="openReaderBtn" title="Library" aria-label="Library"><i data-icon="book"></i><span>Library</span></button>
+      <div class="lang-toggle" role="group" aria-label="Answer and source language">
+        <button id="langBtnCs" class="active" aria-pressed="true" title="Czech">CS</button>
+        <button id="langBtnEn" aria-pressed="false" title="English">EN</button>
+      </div>
+      <button class="icon-btn" id="themeToggleBtn" title="Toggle light / dark mode" aria-label="Toggle light / dark mode"><i data-icon="moon"></i><i data-icon="sun"></i></button>
+      <button class="icon-btn" id="helpBtn" title="Help" aria-label="Help"><i data-icon="help"></i></button>
+      <button class="icon-btn" popovertarget="settings" title="View options" aria-label="View options"><i data-icon="layout"></i></button>
+      <div id="settings" popover>
+        <h3>Layout</h3>
+        <div id="leftViewSwitch">
+          <button data-view="both" class="active">Split</button>
+          <button data-view="chat">Chat</button>
+          <button data-view="map">Map</button>
+        </div>
+        <button id="swapColsBtn"><i data-icon="swap"></i>Swap columns</button>
+        <button id="swapLeftStackBtn"><i data-icon="flip"></i>Move map below sources</button>
+        <label id="timingOption"><input type="checkbox" id="timingToggle" aria-controls="ragSteps" />Processing details</label>
+      </div>
     </div>
   </header>
-
-  <div id="banner"></div>
+  <section class="rag-steps" id="ragSteps" aria-label="Processing details" hidden>
+    <div class="step-row">
+      <strong class="rag-step-group">Database Search</strong>
+      <span class="rag-step" id="stepEmbed">1. Embed</span>
+      <span class="rag-step" id="stepSearch">2. pg</span>
+    </div>
+    <div class="step-row">
+      <strong class="rag-step-group">AI Response</strong>
+      <span class="rag-step" id="stepFilter">3. Rerank</span>
+      <span class="rag-step" id="stepRead">4. Reading</span>
+      <span class="rag-step" id="stepThink">5. Thinking</span>
+      <span class="rag-step" id="stepStream">6. Responding</span>
+    </div>
+    <button id="hideTimings" class="icon-btn" aria-label="Hide processing details" title="Hide processing details"><i data-icon="close"></i></button>
+  </section>
+  <div id="banner" role="alert"></div>
 
   <main class="workspace" id="workspace">
-    <!-- Left Column: Switch + Chat (top) + 2D Vector Map (bottom) -->
-    <section class="left-col" id="leftCol">
-      <div class="left-topbar">
-        <div class="mode-switch" id="leftViewSwitch" role="tablist" aria-label="Left panel view">
-          <button type="button" class="active" data-view="both">Split</button>
-          <button type="button" data-view="map">2D Vis</button>
-          <button type="button" data-view="chat">Chat</button>
+    <section id="chatPane" aria-label="Chat">
+      <div id="chatCard" class="empty">
+        <div class="welcome">
+          <h1>Ask Urza(bot) anything</h1>
+          <p>Get answers from Urza’s books, articles, and video transcripts.</p>
         </div>
-        <button type="button" class="sm" id="swapLeftStackBtn" title="Flip Chat and 2D Vis order">⇅</button>
-      </div>
-
-      <div class="chat-pane" id="chatPane">
-        <div id="chatCard" class="rag-card visible">
-          <div class="rag-scroll-area" id="ragScrollArea">
-            <div id="chatHistoryBox" class="chat-thread"></div>
-            <div id="ragBotRow" class="chat-bot-row" style="display:flex;">
-              <img id="ragBotAvatar" class="chat-avatar" src="/assets/robourza_yapping.gif" alt="RoboUrza" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
-              <span id="ragBotAvatarFallback" class="chat-avatar-fallback" style="display:none;">🤖</span>
-              <div id="ragBody" class="rag-body chat-msg bot" style="max-width:100%;"><span class="muted">Ask a question below to start an 8-turn chat with Urza (chunks are deduplicated across the active window).</span></div>
-            </div>
+        <div class="thread-head">
+          <button id="timingBtn" aria-controls="ragSteps" aria-expanded="false"><i data-icon="activity"></i>Timings</button>
+          <span id="chatCountPill" title="The last 8 questions stay in context">0/8</span>
+          <button id="chatResetBtn"><i data-icon="plus"></i>New chat</button>
+        </div>
+        <div id="ragScrollArea">
+          <div id="chatHistoryBox" class="chat-thread"></div>
+          <div id="ragBotRow" class="chat-bot-row">
+            <img id="ragBotAvatar" class="chat-avatar" src="/assets/robourza_yapping.gif" alt="RoboUrza" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+            <span id="ragBotAvatarFallback" class="chat-avatar-fallback" style="display:none;">🤖</span>
+            <div id="ragBody" class="chat-msg bot"></div>
           </div>
-          <div id="ragAnswerSection" class="rag-answer-section" style="display:block;">
-            <div id="chatFollowupRow" style="display:flex;gap:0.45rem;align-items:center;">
-              <input id="chatFollowupInput" type="text" placeholder="Ask Urza a question..." style="flex:1;min-width:120px;background:var(--bg-elev);color:var(--fg);border:1px solid var(--border);" />
-              <button type="button" class="cyan-btn" id="chatSendBtn">Send</button>
-              <button type="button" class="sm" id="chatResetBtn" title="Clear chat history">New Chat</button>
-              <span class="pill" id="chatCountPill" title="Sliding window: max 8 user queries (16 messages)">0/8</span>
-            </div>
-          </div>
+        </div>
+        <div id="chatFollowupRow">
+          <textarea id="chatFollowupInput" rows="1" placeholder="Ask a question…" aria-label="Ask Urza a question"></textarea>
+          <button id="chatSendBtn" aria-label="Send" title="Send"><i data-icon="up"></i><i data-icon="stop"></i></button>
+        </div>
+        <div class="suggestions" aria-label="Suggested questions">
+          <button><i data-icon="landmark"></i><span>What is anarcho-capitalism?</span><i data-icon="diagonal"></i></button>
+          <button><i data-icon="road"></i><span>Who would build roads without the state?</span><i data-icon="diagonal"></i></button>
+          <button><i data-icon="scale"></i><span>How would private courts work?</span><i data-icon="diagonal"></i></button>
         </div>
       </div>
+    </section>
 
-      <section class="map-pane" id="mapPane">
-        <canvas id="mapCanvas"></canvas>
+    <div class="split-handle" id="splitHandle" title="Drag to resize"></div>
 
-        <div class="map-hud-top">
-          <div class="map-hud-group" style="flex-wrap:wrap;">
-            <span class="chip active ancap" data-cat="ancap">Anarchokapitalismus</span>
-            <span class="chip active anag" data-cat="anag">Anarchoagorismus</span>
-            <span class="chip active article" data-cat="article">Articles</span>
-            <span class="chip active yt" data-cat="yt">Transcripts</span>
-          </div>
-          <div class="map-hud-group">
-            <button type="button" class="sm" id="resetZoomBtn">Reset View</button>
-            <button type="button" class="sm yellow-btn" id="randomDotBtn">Random Point</button>
-          </div>
+    <aside class="results-pane" aria-label="Explore sources">
+      <section id="mapPane">
+        <div class="section-head">
+          <h2>Vector map</h2>
+          <button class="icon-btn" id="randomDotBtn" title="Random point" aria-label="Random point"><i data-icon="shuffle"></i></button>
+          <button class="icon-btn" id="resetZoomBtn" title="Reset view" aria-label="Reset view"><i data-icon="reset"></i></button>
+          <button class="icon-btn" id="expandMapBtn" title="Expand map" aria-label="Expand map"><i data-icon="expand"></i><i data-icon="shrink"></i></button>
         </div>
-
-        <div class="map-legend">
-          <span class="legend-item"><span class="dot" style="background:var(--yellow);"></span>Anarchokapitalismus</span>
-          <span class="legend-item"><span class="dot" style="background:var(--gray);"></span>Anarchoagorismus</span>
-          <span class="legend-item"><span class="dot" style="background:var(--orange);"></span>Articles</span>
-          <span class="legend-item"><span class="dot" style="background:var(--yt);"></span>Transcripts</span>
-          <span class="legend-item"><span class="dot" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan);"></span>Query</span>
-          <span style="color:var(--gray-dim);">Scroll: zoom • Drag: pan • Click: neighbors</span>
+        <div class="plot">
+          <canvas id="mapCanvas" aria-label="Vector map of sources" title="Scroll to zoom, drag to pan, select a point to find similar passages"></canvas>
+          <div class="zoom">
+            <button id="zoomIn" aria-label="Zoom in"><i data-icon="plus"></i></button>
+            <button id="zoomOut" aria-label="Zoom out"><i data-icon="minus"></i></button>
+          </div>
+          <div id="mapTooltip"></div>
+          <div id="mapFallback" hidden>Map unavailable <button id="retryMap">Retry</button></div>
         </div>
-
-        <div id="mapTooltip" class="map-tooltip"></div>
+        <div class="map-legend" role="group" aria-label="Filter sources">
+          <button class="chip active" data-cat="ancap" aria-pressed="true">Anarchokapitalismus</button>
+          <button class="chip active" data-cat="anag" aria-pressed="true">Anarchoagorismus</button>
+          <button class="chip active" data-cat="article" aria-pressed="true">Articles</button>
+          <button class="chip active" data-cat="yt" aria-pressed="true">Transcripts</button>
+        </div>
       </section>
-    </section>
-
-    <div class="split-handle" id="splitHandle" title="Drag to resize panels"></div>
-
-    <!-- Right: Speed/Steps + Settings + Search + Nearest Chunks -->
-    <section class="results-pane">
-      <div class="results-topbar">
-        <div class="rag-steps" id="ragSteps">
-          <div class="rag-step-row">
-            <span class="rag-step-group">Database Search</span>
-            <span class="rag-step" id="stepEmbed">1. Embed</span>
-            <span class="rag-step" id="stepSearch">2. pg</span>
-          </div>
-          <div class="rag-step-row">
-            <span class="rag-step-group">AI Response</span>
-            <span class="rag-step" id="stepFilter">3. Rerank</span>
-            <span class="rag-step" id="stepRead">4. Reading</span>
-            <span class="rag-step" id="stepThink">5. Thinking</span>
-            <span class="rag-step" id="stepStream">6. Responding</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="results-settings-bar">
-        <div class="k-box" title="Number of nearest neighbors (4–32)">
-          <label for="kInput">K</label>
-          <button type="button" class="k-step-btn" id="kDecBtn" aria-label="Decrease K">−</button>
-          <input id="kInput" type="number" min="4" max="32" value="8" />
-          <button type="button" class="k-step-btn" id="kIncBtn" aria-label="Increase K">+</button>
-        </div>
-
-        <div class="lang-toggle" role="group" aria-label="Text language" title="Switch displayed text & AI answer language">
-          <button type="button" id="langBtnCs" class="active" data-lang="cs">CS</button>
-          <button type="button" id="langBtnEn" data-lang="en">EN</button>
-        </div>
-
-        <button type="button" class="yellow-btn" id="openReaderBtn" title="Read full books & browse Urza articles">Library</button>
-        <button type="button" id="swapColsBtn" title="Swap left and right columns">⇄</button>
-      </div>
-
-      <div class="pane-top" id="paneTop">
-        <form class="search-bar" id="searchForm" style="min-width:0;max-width:none;width:100%;">
-          <input
-            id="queryInput"
-            type="text"
-            autocomplete="off"
-            placeholder="Search by meaning (Czech or English, e.g. Proč selhává centrální plánování?)..."
-          />
-          <button type="submit" class="gray-solid" id="searchBtn">Search</button>
-        </form>
-
-        <div id="ragCard" class="rag-card search-mode" style="margin-bottom:0;">
-          <div class="rag-head">
-            <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;min-width:0;">
-              <span class="pill gray" id="ragModelLabel" style="display:none;">SEARCH</span>
-              <span id="ragExtraBadges" style="display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;"></span>
+      <section class="sources">
+        <div class="section-head">
+          <h2>Sources</h2>
+          <button class="icon-btn" title="Search settings" aria-label="Search settings" popovertarget="sourceSettings"><i data-icon="sliders"></i></button>
+          <div popover id="sourceSettings">
+            <label for="kInput">Number of results</label>
+            <div class="k-box">
+              <button id="kDecBtn" aria-label="Fewer results">−</button>
+              <input id="kInput" type="number" min="4" max="32" value="8" />
+              <button id="kIncBtn" aria-label="More results">+</button>
             </div>
-            <span id="ragDateBadge" class="art-date" style="font-size:0.92rem;white-space:nowrap;flex-shrink:0;"></span>
           </div>
-          <div id="ragQueryLine" class="rag-query-line"></div>
-          <div id="ragHeadActions" style="display:flex;align-items:center;gap:0.35rem;margin-top:0.25rem;"></div>
         </div>
-      </div>
-
-      <div class="pane-bottom" id="resultsScroll">
-        <div id="nearestDivider" class="nearest-divider" style="margin-top:0;"><span>Nearest 8 chunks</span></div>
-
-        <div id="resultsList" class="muted">
-          Type a query above to embed &amp; search, chat with Urza on the left, click Library to read books, or click any dot on the 2D map.
+        <form id="searchForm" role="search">
+          <i data-icon="search"></i>
+          <input id="queryInput" type="search" autocomplete="off" placeholder="Search by meaning…" aria-label="Search by meaning" />
+          <button type="submit" class="icon-btn" id="searchBtn" aria-label="Search" title="Search"><i data-icon="return"></i></button>
+        </form>
+        <div id="resultsScroll">
+          <article id="ragCard" hidden></article>
+          <div id="nearestDivider" hidden></div>
+          <div id="resultsList"><p class="muted">Search for a topic to find related passages.</p></div>
         </div>
-      </div>
-    </section>
+      </section>
+    </aside>
   </main>
-
-  <!-- Chat Placeholder Modal -->
-  <div id="chatModal" aria-modal="true" role="dialog">
-    <div class="chat-card">
-      <div class="chat-head">
-        <div style="display:flex;align-items:center;gap:0.5rem;">
-          <strong style="font-size:0.95rem;color:var(--white);">Chat</strong>
-          <span class="pill cyan">Placeholder</span>
-        </div>
-        <button type="button" class="sm cyan-btn" id="closeChatBtn">Close (Esc)</button>
-      </div>
-      <div class="chat-messages" id="chatMessages">
-        <div class="chat-msg bot">Chat placeholder ready. Send a message to test!</div>
-      </div>
-      <form class="chat-form" id="chatForm">
-        <input id="chatInput" type="text" autocomplete="off" placeholder="Write a message..." />
-        <button type="submit" class="cyan-btn">Send</button>
-      </form>
-    </div>
-  </div>
 
   <!-- Embedded YouTube Video Modal -->
   <div id="ytModal" aria-modal="true" role="dialog">
@@ -1526,7 +923,7 @@
   <div id="helpModal" aria-modal="true" role="dialog">
     <div class="help-card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-        <h2>How to use Ask URZA(bot)</h2>
+        <h2>How to use Ask Urza(bot)</h2>
         <button type="button" class="sm yellow-btn" id="closeHelpBtn">Close (Esc)</button>
       </div>
       <h3>Corpus &amp; Active Models</h3>
@@ -1538,12 +935,11 @@
       </div>
       <h3>Modes &amp; Layout</h3>
       <ul>
-        <li><strong>Search:</strong> Embeds your query and retrieves the nearest <em>K</em> chunks from Urza's books and articles.</li>
-        <li><strong>Chat:</strong> Runs multi-turn RAG (up to 8 turns) and deduplicates chunks already in the conversation.</li>
-        <li><strong>2D Vector Map &amp; Split View:</strong> Scroll to zoom, drag to pan, and click any dot to inspect its nearest neighbors. Colors: <strong>cyan</strong> (Query), <strong>yellow</strong> (Anarchokapitalismus), <strong>gray</strong> (Anarchoagorismus), <strong>orange</strong> (Articles), <strong>red</strong> (Transcripts). Drag the divider to resize panes or click <strong>⇄</strong> to swap columns.</li>
-        <li><strong>K:</strong> Sets how many nearest chunks are retrieved (reusing the cached query embedding).</li>
-        <li><strong>CS / EN:</strong> Switches excerpt and AI answer language between Czech and English.</li>
-        <li><strong>Library:</strong> Opens full book chapters and embedded <code>urza.cz</code> articles.</li>
+        <li>Ask a question to start a conversation. The last eight turns stay in context. Use Shift + Enter for a new line.</li>
+        <li>Search by meaning in Sources, or select a map point to find related passages. Select a passage to expand it.</li>
+        <li>Scroll to zoom and drag to pan. The cyan marker shows your query. Select a legend label to filter that source across chat, search, and the map.</li>
+        <li>Use the sliders beside Sources to set the result count. Choose Processing details in View options or select Timings during a chat to show the processing steps.</li>
+        <li>CS and EN switch the language of excerpts and answers. Open Library to read books and articles.</li>
       </ul>
       <h3>Pipeline &amp; Performance</h3>
       <ol style="padding-left:1.2rem;font-size:0.85rem;line-height:1.55;color:var(--text-muted);">
@@ -1611,12 +1007,45 @@
   </div>
 
   <script>
+    const icons = {
+      activity: '<path d="M2 12h5l3-9 4 18 3-9h5"/>',
+      close: '<path d="m6 6 12 12M6 18 18 6"/>',
+      book: '<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
+      moon: '<path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/>',
+      sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+      help: '<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3h.01"/>',
+      layout: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16"/>',
+      swap: '<path d="M3 8h18l-4-4M21 16H3l4 4"/>',
+      flip: '<path d="M8 3v18l-4-4M16 21V3l4 4"/>',
+      up: '<path d="M12 20V4m-7 7 7-7 7 7" stroke-width="2.3"/>',
+      stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+      landmark: '<path d="m2 8 10-5 10 5v1H2ZM5 12v6m4.7-6v6m4.6-6v6m4.7-6v6M2 21h20"/>',
+      scale: '<path d="M12 3v18m-5 0h10M4 7l8-2 8 2M5 7l-4 8q4 4 8 0L5 7Zm14 0-4 8q4 4 8 0l-4-8Z"/>',
+      road: '<path d="M8 4 3 20M16 4l5 16M12 4v2m0 4v3m0 4v3"/>',
+      diagonal: '<path d="M5 19 18 6M7 6h11v11"/>',
+      shuffle: '<path d="M3 6h2c6 0 8 12 14 12h2l-3 3m0-6 3 3M3 18h2q2 0 5-3m4-6q3-3 5-3h2l-3-3m0 6 3-3"/>',
+      reset: '<path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/>',
+      expand: '<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>',
+      shrink: '<path d="M9 4v5H4m16 0h-5V4M9 20v-5H4m16 0h-5v5"/>',
+      plus: '<path d="M5 12h14M12 5v14"/>',
+      minus: '<path d="M5 12h14"/>',
+      sliders: '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
+      search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+      return: '<path d="M20 5v10H4m5 5-5-5 5-5"/>',
+      similar: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
+      video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/>',
+      article: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',
+    };
+    function icon(name) {
+      return `<svg class="icon" data-icon="${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+    }
+    document.querySelectorAll("i[data-icon]").forEach(el => { el.outerHTML = icon(el.dataset.icon); });
+
     const state = {
       metric: "ip",
       k: 8,
       efSearch: 64,
       categories: new Set(["ancap", "anag", "article", "yt"]),
-      mapStyle: "equal",
       lang: "cs",
       ragChunks: 64,
       maxTokens: 192,
@@ -1626,10 +1055,8 @@
       chatHistory: [],
       usePrefix: true,
       excludeSameTitle: false,
-      lastEmbedKey: null,
 
-      mapPoints: null,
-      mapCache: {},
+      mapData: null,
       transform: { x: 0, y: 0, scale: 1 },
       queryPos: null,
       queryChunkId: null,
@@ -1658,41 +1085,7 @@
       0: "#facc15", // ancap   -> Yellow
       1: "#a1a1aa", // anag    -> Gray
       2: "#f97316", // article -> Orange
-      3: "#f43f5e", // yt      -> Warm Rose/Crimson
-    };
-
-    function formatYtQuestion(q) {
-      const words = String(q || "").trim().split(/\s+/).filter(Boolean);
-      if (!words.length) return "";
-      return `Question: ${words.slice(0, 8).join(" ")}${words.length > 8 ? "…" : ""}`;
-    }
-
-    function ytQuestionInfo(q) {
-      const full = String(q || "").trim();
-      const words = full.split(/\s+/).filter(Boolean);
-      if (!words.length) return { short: "", full: "", truncated: false };
-      const truncated = words.length > 8;
-      return {
-        short: `Question: ${words.slice(0, 8).join(" ")}${truncated ? "…" : ""}`,
-        full: `Question: ${full}`,
-        truncated,
-      };
-    }
-
-    window.toggleYtQuestion = function(el, chunkId) {
-      const item = state.results.find(r => r.id === chunkId);
-      if (!item) return;
-      const raw = state.lang === "en" ? (item.q_en || item.q_cs) : (item.q_cs || item.q_en);
-      const info = ytQuestionInfo(raw);
-      if (!info.truncated) return;
-      const expanded = el.dataset.expanded === "1";
-      if (expanded) {
-        el.dataset.expanded = "0";
-        el.innerHTML = `${esc(info.short)}<span class="expand-hint">show more</span>`;
-      } else {
-        el.dataset.expanded = "1";
-        el.innerHTML = `${esc(info.full)}<span class="expand-hint">show less</span>`;
-      }
+      3: "#ff0033", // yt      -> Red
     };
 
     function esc(s) {
@@ -1703,9 +1096,25 @@
         .replace(/"/g, "&quot;");
     }
 
+    const timingPanel = document.getElementById("ragSteps");
+    const timingToggle = document.getElementById("timingToggle");
+    const timingBtn = document.getElementById("timingBtn");
+    function showTimings(visible) {
+      timingPanel.hidden = !visible;
+      timingToggle.checked = visible;
+      timingBtn.setAttribute("aria-expanded", visible);
+      try { localStorage.setItem("urza_timings", visible ? "1" : "0"); } catch (_) {}
+    }
+    timingToggle.addEventListener("change", () => {
+      showTimings(timingToggle.checked);
+      document.getElementById("settings").hidePopover();
+    });
+    timingBtn.addEventListener("click", () => showTimings(timingPanel.hidden));
+    document.getElementById("hideTimings").addEventListener("click", () => showTimings(false));
+    try { showTimings(localStorage.getItem("urza_timings") === "1"); } catch (_) {}
+
     function fmtTime(ms) {
-      if (ms < 1000) return `${Math.round(ms)}ms`;
-      return `${(ms / 1000).toFixed(1)}s`;
+      return Number.isFinite(ms) ? `${Math.round(ms)}ms` : "—";
     }
 
     function showBanner(html) {
@@ -1717,45 +1126,9 @@
 
     async function api(url, opts = {}) {
       const res = await fetch(url, opts);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) throw new Error(data?.error || "Service unavailable. Please try again later.");
       return data;
-    }
-
-    function catPill(cat) {
-      const cls = cat === "ancap" ? "yellow" : cat === "anag" ? "gray" : "orange";
-      return `<span class="pill ${cls}">${esc(CAT_LABELS[cat] || cat)}</span>`;
-    }
-
-    function truncateWords(text, limit = 64) {
-      const clean = String(text ?? "").trim();
-      if (!clean) return { truncated: false, short: "", full: "" };
-      const words = clean.split(/\s+/);
-      if (words.length <= limit) return { truncated: false, short: clean, full: clean };
-      return { truncated: true, short: words.slice(0, limit).join(" ") + " ...", full: clean };
-    }
-
-    window.toggleChunkText = function(el, chunkId, langKey) {
-      const item = state.results.find(r => r.id === chunkId);
-      if (!item) return;
-      const full = langKey === "en" ? (item.text_en || "") : (item.text_cs || "");
-      const info = truncateWords(full, 64);
-      if (!info.truncated) return;
-      const expanded = el.dataset.expanded === "1";
-      if (expanded) {
-        el.dataset.expanded = "0";
-        el.innerHTML = `${esc(info.short)}<span class="expand-hint">show more</span>`;
-      } else {
-        el.dataset.expanded = "1";
-        el.innerHTML = `${esc(info.full)}<span class="expand-hint">show less</span>`;
-      }
-    };
-
-    function scorePercent(metric, score) {
-      if (metric === "cosine" || metric === "ip") {
-        return Math.max(0, Math.min(100, Math.round(score * 100)));
-      }
-      return Math.max(0, Math.min(100, Math.round((1 - Math.min(score, 2) / 2) * 100)));
     }
 
     function stripQuant(name) {
@@ -1813,7 +1186,7 @@
         state.backends = s.backends || {};
         updateBackendPills();
       } catch (e) {
-        showBanner(`Database error: ${esc(e.message)}`);
+        document.getElementById("countPill").textContent = "Stats unavailable";
       }
     }
 
@@ -1824,155 +1197,82 @@
 
     function sourceActionButton(item) {
       if (item.category === "ancap" || item.category === "anag") {
-        const btnCls = item.category === "ancap" ? "yellow-btn" : "";
-        return `<button type="button" class="sm ${btnCls}" onclick="openChunkInReader('${esc(item.category)}', ${item.id})">Read in Book</button>`;
+        return `<button onclick="openChunkInReader('${item.category}', ${item.id})">${icon("book")}Read in book</button>`;
       }
-      if (item.category === "yt" && item.src && (item.src.startsWith("http://") || item.src.startsWith("https://"))) {
-        const title = state.lang === "en" ? (item.title_en || item.title_cs) : (item.title_cs || item.title_en);
-        const tSec = Number.isFinite(Number(item.time_sec)) ? Number(item.time_sec) : 0;
-        return `<button type="button" class="sm red-btn" data-url="${esc(item.src)}" data-title="${esc(title)}" data-time="${tSec}" onclick="openYtEmbed(this.dataset.url, this.dataset.title, Number(this.dataset.time))">Watch Video</button>`;
+      if (!/^https?:\/\//.test(item.src)) return "";
+      const title = localized(item, "title");
+      const attrs = `data-url="${esc(item.src)}" data-title="${esc(title)}"`;
+      if (item.category === "yt") {
+        return `<button ${attrs} onclick="openYtEmbed(this.dataset.url, this.dataset.title, ${Number(item.time_sec) || 0})">${icon("video")}Watch video</button>`;
       }
-      if (item.src && (item.src.startsWith("http://") || item.src.startsWith("https://"))) {
-        const title = state.lang === "en" ? (item.title_en || item.title_cs) : (item.title_cs || item.title_en);
-        return `<button type="button" class="sm orange-btn" data-url="${esc(item.src)}" data-title="${esc(title)}" onclick="openUrzaEmbed(this.dataset.url, this.dataset.title, false)">Read Article</button>`;
-      }
-      return "";
+      return `<button ${attrs} onclick="openUrzaEmbed(this.dataset.url, this.dataset.title, false)">${icon("article")}Read article</button>`;
+    }
+
+    function localized(item, field) {
+      return item[field + "_" + state.lang] || item[field + "_cs"] || item[field + "_en"] || "";
+    }
+
+    function passageHtml(item, selected = false) {
+      const isBook = ["anag", "ancap"].includes(item.category);
+      const title = localized(item, "title");
+      const sub = localized(item, item.category === "yt" ? "q" : "subtitle");
+      const date = !isBook && item.date ? String(item.date).slice(0, 10) : "";
+      const score = state.lastPayload.metric === "l2" ? `L2 ${item.distance?.toFixed(4)}` : `${(item.score * 100).toFixed(1)}%`;
+      const label = isBook ? "Book" : CAT_LABELS[item.category];
+      return `
+        <div class="res-head">
+          <div class="res-badges" title="${esc(item.chunk_id || "#" + item.id)}">
+            ${esc(label)} ${date ? `<time>${esc(date)}</time>` : ""}
+          </div>
+          ${selected ? "" : `<span title="Similarity rank ${item.rank}">${score}</span>`}
+        </div>
+        <details class="excerpt">
+          <summary title="Expand or collapse passage">
+            <div class="res-title">${esc(title)}</div>
+            ${sub ? `<div class="res-subtitle">${esc(sub)}</div>` : ""}
+            <div class="passage">${esc(localized(item, "text"))}</div>
+          </summary>
+        </details>
+        <div class="res-footer">
+          ${sourceActionButton(item)}
+          ${selected ? "" : `<button onclick="searchFromChunk(${item.id})">${icon("similar")}Find similar</button>`}
+        </div>`;
     }
 
     function renderResults(payload, keepRag = false) {
       state.lastPayload = payload;
       state.results = payload.results || [];
       state.queryPos = payload.query_pos || null;
-
-      const stepsEl = document.getElementById("ragSteps");
-      if (stepsEl && !keepRag) {
-        stepsEl.style.display = "flex";
-        if (payload.mode === "text") {
-          setRagStep("stepEmbed", "done", `1. Embed (${fmtTime(payload.embed_ms)})`);
-        } else {
-          setRagStep("stepEmbed", "done", "1. Embed");
-        }
-        setRagStep("stepSearch", "done", `2. pg (${fmtTime(payload.query_ms)})`);
-        setRagStep("stepFilter", "", "3. Rerank");
-        setRagStep("stepRead", "", "4. Reading");
-        setRagStep("stepStream", "", "5. Responding");
-      }
-
-      const ragCard = document.getElementById("ragCard");
-      const modePill = document.getElementById("ragModelLabel");
-      const extraBadges = document.getElementById("ragExtraBadges");
-      const dateBadge = document.getElementById("ragDateBadge");
-      const headActions = document.getElementById("ragHeadActions");
-      const queryLine = document.getElementById("ragQueryLine");
-      const answerSec = document.getElementById("ragAnswerSection");
-
+      state.queryChunkId = payload.query_chunk?.id ?? null;
+      state.hoveredResultId = null;
       if (!keepRag) {
-        ragCard.classList.add("visible", "search-mode");
-        queryLine.style.display = "block";
-        if (modePill) modePill.style.display = "none";
+        setRagStep("stepEmbed", "done", payload.mode === "text" ? `1. Embed (${fmtTime(payload.embed_ms)})` : "1. Embed");
+        setRagStep("stepSearch", "done", `2. pg (${fmtTime(payload.query_ms)})`);
+        resetAnswerSteps();
       }
 
-      if (payload.mode === "text") {
-        state.queryChunkId = null;
-        extraBadges.innerHTML = "";
-        if (dateBadge) dateBadge.textContent = "";
-        headActions.innerHTML = "";
-        queryLine.innerHTML = keepRag ? "" : `“${esc(payload.query)}”`;
-        queryLine.style.display = keepRag ? "none" : "block";
-      } else if (payload.query_chunk) {
-        const q = payload.query_chunk;
-        state.queryChunkId = q.id;
-        const title = state.lang === "en" ? (q.title_en || q.title_cs) : (q.title_cs || q.title_en);
-        const txt = state.lang === "en" ? (q.text_en || q.text_cs) : (q.text_cs || q.text_en);
-        const qSrcCls = q.category === "ancap" ? "yellow" : q.category === "article" ? "orange" : q.category === "yt" ? "red" : "gray";
-        extraBadges.innerHTML = `<span class="pill ${qSrcCls}">${esc(q.chunk_id || "#" + q.id)}</span>`;
-        if (dateBadge) {
-          const d = ((q.category === "article" || q.category === "yt") && q.date) ? String(q.date).slice(0, 10) : "";
-          dateBadge.textContent = d;
-        }
-        headActions.innerHTML = sourceActionButton(q);
-        const qRawSel = q.category === "yt" ? String((state.lang === "en" ? (q.q_en || q.q_cs) : (q.q_cs || q.q_en)) || "").trim() : "";
-        const qSub = qRawSel ? `Question: ${qRawSel}` : "";
-        queryLine.innerHTML = `<div>${esc(title)}</div>${qSub ? `<div class="res-subtitle" style="color:var(--yt);margin-top:0.2rem;">${esc(qSub)}</div>` : ""}<div class="rag-chunk-preview">${esc(txt)}</div>`;
-      } else {
-        extraBadges.innerHTML = "";
-        if (dateBadge) dateBadge.textContent = "";
-        headActions.innerHTML = "";
-        queryLine.innerHTML = "";
-        if (!keepRag) ragCard.classList.remove("visible");
-      }
-
-      const divEl = document.getElementById("nearestDivider");
-      const list = document.getElementById("resultsList");
-      if (!state.results.length) {
-        if (divEl) divEl.classList.remove("visible");
-        list.innerHTML = `<div class="muted">No vectors matched your active filters.</div>`;
-        drawMap();
-        return;
-      }
-      if (divEl) {
-        divEl.innerHTML = `<span>Nearest ${state.results.length} chunks</span>`;
-        divEl.classList.add("visible");
-      }
-
-      list.innerHTML = state.results.map(r => {
-        const pct = scorePercent(payload.metric, r.score);
-        const scoreTxt = payload.metric === "l2"
-          ? `L2 ${r.distance.toFixed(4)}`
-          : `${(r.score * 100).toFixed(1)}%`;
-        const showCs = state.lang === "both" || state.lang === "cs";
-        const showEn = state.lang === "both" || state.lang === "en";
-        const title = state.lang === "en" ? (r.title_en || r.title_cs) : (r.title_cs || r.title_en);
-        const ytQRaw = r.category === "yt" ? (state.lang === "en" ? (r.q_en || r.q_cs) : (r.q_cs || r.q_en)) : "";
-        const ytQInfo = r.category === "yt" ? ytQuestionInfo(ytQRaw) : null;
-        const sub = r.category === "yt"
-          ? (ytQInfo ? ytQInfo.short : "")
-          : (state.lang === "en" ? r.subtitle_en : r.subtitle_cs);
-        const csInfo = truncateWords(r.text_cs, 64);
-        const enInfo = truncateWords(r.text_en, 64);
-
-        const csHtml = showCs
-          ? `<div class="res-text${csInfo.truncated ? " expandable" : ""}" data-expanded="0"${csInfo.truncated ? ` title="Click to show full text" onclick="toggleChunkText(this, ${r.id}, 'cs')"` : ""}>${esc(csInfo.short)}${csInfo.truncated ? `<span class="expand-hint">show more</span>` : ""}</div>`
-          : "";
-        const enHtml = showEn
-          ? `<div class="${showCs ? "res-text-en" : "res-text"}${enInfo.truncated ? " expandable" : ""}" data-expanded="0"${enInfo.truncated ? ` title="Click to show full text" onclick="toggleChunkText(this, ${r.id}, 'en')"` : ""}>${esc(enInfo.short)}${enInfo.truncated ? `<span class="expand-hint">show more</span>` : ""}</div>`
-          : "";
-
-        const rankCls = r.category === "ancap" ? "yellow" : r.category === "article" ? "orange" : r.category === "yt" ? "red" : "gray";
-        const dateStr = ((r.category === "article" || r.category === "yt") && r.date) ? String(r.date).slice(0, 10) : "";
-        const subHtml = sub
-          ? (r.category === "yt" && ytQInfo && ytQInfo.truncated
-              ? `<div class="res-subtitle expandable" data-expanded="0" style="color:var(--yt);cursor:pointer;" title="Click to show full question" onclick="toggleYtQuestion(this, ${r.id})">${esc(ytQInfo.short)}<span class="expand-hint">show more</span></div>`
-              : `<div class="res-subtitle"${r.category === "yt" ? ` style="color:var(--yt);"` : ""}>${esc(sub)}</div>`)
-          : "";
-        return `
-          <article class="result-card src-${esc(r.category)}" data-id="${r.id}"
-            onmouseenter="setHoverResult(${r.id})"
-            onmouseleave="setHoverResult(null)">
-            <div class="res-head">
-              <div class="res-badges">
-                <span class="pill ${rankCls}">#${r.rank}</span>
-                <span class="pill ${rankCls}">${esc(r.chunk_id || "id " + r.id)}</span>
-                ${dateStr ? `<span class="art-date" style="font-size:0.9rem;">${esc(dateStr)}</span>` : ""}
-              </div>
-              <div class="score-area">
-                <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
-                <span>${scoreTxt}</span>
-              </div>
-            </div>
-            <div class="res-title">${esc(title)}</div>
-            ${subHtml}
-            ${csHtml}
-            ${enHtml}
-            <div class="res-footer">
-              <div class="res-actions">${sourceActionButton(r)}</div>
-              <button type="button" class="sm" onclick="searchFromChunk(${r.id})">Find Similar</button>
-            </div>
-          </article>
-        `;
-      }).join("");
-
+      const selected = document.getElementById("ragCard");
+      const q = payload.query_chunk;
+      selected.hidden = !q;
+      selected.dataset.cat = q?.category || "";
+      selected.innerHTML = q ? passageHtml(q, true) : "";
+      const divider = document.getElementById("nearestDivider");
+      divider.hidden = !state.results.length;
+      divider.textContent = q ? `Related passages (${state.results.length})` : `Matching passages (${state.results.length})`;
+      document.getElementById("resultsList").innerHTML = state.results.map(item => `
+        <article class="result-card" data-cat="${esc(item.category)}" data-id="${item.id}"
+            onmouseenter="setHoverResult(${item.id})" onmouseleave="setHoverResult(null)">
+          ${passageHtml(item)}
+        </article>`).join("") || '<p class="muted">No passages matched the selected sources.</p>';
+      document.getElementById("resultsScroll").scrollTop = 0;
       drawMap();
+    }
+
+    function resetAnswerSteps() {
+      setRagStep("stepFilter", "", "3. Rerank");
+      setRagStep("stepRead", "", "4. Reading");
+      setRagStep("stepThink", "", "5. Thinking");
+      setRagStep("stepStream", "", "6. Responding");
     }
 
     window.setHoverResult = function(id) {
@@ -1993,8 +1293,13 @@
         el.innerHTML = `<span class="spin"></span><span class="rag-step-label">${esc(label)}</span>`;
         return;
       }
-      const prefix = status === "done" ? "✓ " : "";
-      el.textContent = `${prefix}${label}`;
+      el.textContent = label;
+    }
+
+    function clearActiveSteps() {
+      timingPanel.querySelectorAll(".rag-step.active").forEach(step => {
+        setRagStep(step.id, "", step.querySelector(".rag-step-label").textContent);
+      });
     }
 
     function startMapPulse() {
@@ -2040,9 +1345,8 @@
 
     function renderChatHistory(pendingUserQuery = null) {
       const box = document.getElementById("chatHistoryBox");
-      const row = document.getElementById("chatFollowupRow");
       const pill = document.getElementById("chatCountPill");
-      if (!box || !row || !pill) return;
+      if (!box || !pill) return;
       const hist = state.chatHistory || [];
       pill.textContent = `${Math.floor(hist.length / 2)}/8`;
       const parts = hist.map(m => {
@@ -2063,7 +1367,6 @@
         const scrollArea = document.getElementById("ragScrollArea");
         if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
       }
-      row.style.display = "flex";
     }
 
     async function runTextSearch(withRag = false, keepChat = false, explicitQuery = null) {
@@ -2078,47 +1381,32 @@
         ? `${prevUserMsgs[prevUserMsgs.length - 1].content} ${query}`.slice(0, 400)
         : query;
 
-      if (state.ragAbort) { state.ragAbort.abort(); state.ragAbort = null; }
+      if (state.ragAbort) return;
 
       const sBtn = document.getElementById("searchBtn");
       const chatCard = document.getElementById("chatCard");
       const ragBody = document.getElementById("ragBody");
 
-      const embedKey = `${searchQuery}|${state.usePrefix ? 1 : 0}`;
-      const isCachedEmbed = state.lastEmbedKey === embedKey;
       sBtn.disabled = true;
-      if (!isCachedEmbed) sBtn.textContent = "Embedding...";
+      sBtn.innerHTML = '<span class="spin"></span>';
       showBanner("");
 
-      const stepsEl = document.getElementById("ragSteps");
-      if (stepsEl) stepsEl.style.display = "flex";
-      setRagStep("stepEmbed", isCachedEmbed ? "done" : "active", isCachedEmbed ? "1. Embed (0ms)" : "1. Embed");
-      setRagStep("stepSearch", isCachedEmbed ? "active" : "", "2. pg");
-      setRagStep("stepFilter", "", "3. Rerank");
-      setRagStep("stepRead", "", "4. Reading");
-      setRagStep("stepThink", "", "5. Thinking");
-      setRagStep("stepStream", "", "6. Responding");
+      // Both timings arrive together from /api/embed_search.
+      setRagStep("stepEmbed", "active", "1. Embed");
+      setRagStep("stepSearch", "active", "2. pg");
+      resetAnswerSteps();
 
-      const chatSendBtn = document.getElementById("chatSendBtn");
       let ragController = null;
-      let embedTimerId = null;
-      const tEmbedStart = performance.now();
       if (withRag) {
         ragController = new AbortController();
         state.ragAbort = ragController;
-        if (chatSendBtn) chatSendBtn.textContent = "Stop";
-        if (chatCard) chatCard.classList.add("visible", "loading");
+        setSending(true);
+        chatCard.classList.remove("empty");
         renderChatHistory(query);
         setBotAvatarState("finding");
         const botRow = document.getElementById("ragBotRow");
         if (botRow) botRow.style.display = "flex";
         ragBody.style.display = "block";
-        embedTimerId = setInterval(() => {
-          const el = performance.now() - tEmbedStart;
-          if (!isCachedEmbed && el > 180) {
-            setRagStep("stepSearch", "active", "2. pg");
-          }
-        }, 50);
         ragBody.innerHTML = `<div class="skeleton-lines"><div class="skel-line" style="width:92%;"></div><div class="skel-line" style="width:68%;"></div></div>`;
         startMapPulse();
       }
@@ -2139,25 +1427,22 @@
             lang: state.lang === "en" ? "en" : "cs",
           }),
         });
-        if (embedTimerId) { clearInterval(embedTimerId); embedTimerId = null; }
-        state.lastEmbedKey = embedKey;
         renderResults(data, withRag);
       } catch (e) {
-        if (embedTimerId) { clearInterval(embedTimerId); embedTimerId = null; }
+        clearActiveSteps();
         if (e.name === "AbortError") {
           ragBody.innerHTML = `<span class="muted">Stopped by user.</span>`;
         } else {
           showBanner(`<strong>Embedding error:</strong> ${esc(e.message)}`);
         }
         state.ragAbort = null;
-        if (chatSendBtn) chatSendBtn.textContent = "Send";
-        if (chatCard) chatCard.classList.remove("loading");
+        setSending(false);
         stopMapPulse();
         sBtn.disabled = false;
-        sBtn.textContent = "Search";
+        if (withRag && e.name !== "AbortError") ragBody.textContent = "I couldn’t search the sources. Please try again.";
         return;
       } finally {
-        sBtn.textContent = "Search";
+        sBtn.innerHTML = icon("return");
       }
 
       if (!withRag) { sBtn.disabled = false; return; }
@@ -2166,11 +1451,8 @@
       setRagStep("stepSearch", "done", `2. pg (${fmtTime(data.query_ms)})`);
       setRagStep("stepFilter", state.llmFilter ? "active" : "done", state.llmFilter ? "3. Rerank" : "3. Filter (off)");
       setRagStep("stepRead", state.llmFilter ? "" : "active", "4. Reading");
-      setRagStep("stepStream", "", "5. Responding");
+      setRagStep("stepStream", "", "6. Responding");
       if (!state.llmFilter) setBotAvatarState("reading");
-
-      const ctxChars = data.results.reduce((a, c) => a + (c.text_cs || "").length, 0);
-      const estReadMs = Math.max(4000, Math.min(35000, ((ctxChars / 3 + 200) / 62) * 1000));
 
       const tStart = performance.now();
       let filterDoneAt = state.llmFilter ? null : tStart;
@@ -2220,13 +1502,14 @@
         if (firstTokenAt) {
           const genSec = Math.max(0.1, (performance.now() - firstTokenAt) / 1000);
           const tps = (tokenCount / genSec).toFixed(1);
-          setRagStep("stepStream", "active", `6. Responding (${tps} t/s)`);
+          setRagStep("stepStream", "active", `6. Responding (${fmtTime(genSec * 1000)} • ${tps} t/s)`);
+        } else if (thinkingAt) {
+          setRagStep("stepThink", "active", `5. Thinking (${fmtTime(performance.now() - thinkingAt)})`);
         }
       }, 100);
 
       const controller = ragController || new AbortController();
       state.ragAbort = controller;
-      if (chatSendBtn) chatSendBtn.textContent = "Stop";
 
       let acc = "";
       let finalizedInChat = false;
@@ -2313,10 +1596,6 @@
               setBotAvatarState("reading");
             }
             if (msg.phase === "thinking") {
-              setRagStep("stepRead", "done", "4. Reading");
-              setRagStep("stepStream", "active", "5. Thinking...");
-            }
-            if (msg.phase === "thinking") {
               if (!thinkingAt) {
                 thinkingAt = performance.now();
                 const readMs = filterDoneAt ? (thinkingAt - filterDoneAt) : (thinkingAt - tStart);
@@ -2346,9 +1625,10 @@
               if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
             }
             if (msg.done === true) {
+              clearInterval(timerId);
               const genMs = firstTokenAt ? (performance.now() - firstTokenAt) : (msg.llm_ms || 0);
-              const tpsStr = tokenCount > 0 && genMs > 0 ? `${(tokenCount / Math.max(0.1, genMs / 1000)).toFixed(1)} t/s • ` : "";
-              setRagStep("stepStream", "done", `6. Done (${tpsStr}${fmtTime(genMs)})`);
+              const tpsStr = tokenCount > 0 && genMs > 0 ? ` • ${(tokenCount / Math.max(0.1, genMs / 1000)).toFixed(1)} t/s` : "";
+              setRagStep("stepStream", "done", `6. Responding (${fmtTime(genMs)}${tpsStr})`);
               if (acc.trim()) {
                 state.chatHistory.push({ role: "user", content: query, chunk_ids: currentTurnChunkIds });
                 state.chatHistory.push({ role: "assistant", content: acc.trim(), chunk_ids: [] });
@@ -2380,15 +1660,20 @@
         }
       } finally {
         clearInterval(timerId);
+        clearActiveSteps();
         state.ragAbort = null;
-        if (chatSendBtn) chatSendBtn.textContent = "Send";
-        if (chatCard) chatCard.classList.remove("loading");
+        setSending(false);
         stopMapPulse();
         sBtn.disabled = false;
       }
     }
 
     async function searchFromChunk(cid) {
+      if (state.ragAbort) return;
+      document.getElementById("queryInput").value = "";
+      setRagStep("stepEmbed", "", "1. Embed");
+      setRagStep("stepSearch", "active", "2. pg");
+      resetAnswerSteps();
       showBanner("");
       try {
         const data = await api("/api/search", {
@@ -2407,6 +1692,7 @@
         });
         renderResults(data);
       } catch (e) {
+        clearActiveSteps();
         showBanner(esc(e.message));
       }
     }
@@ -2753,7 +2039,7 @@
     let dragging = false, dragMoved = false, lastX = 0, lastY = 0;
 
     function resizeCanvas() {
-      const rect = canvas.parentElement.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
@@ -2761,21 +2047,23 @@
       drawMap();
     }
 
-    function worldToScreen(wx, wy) {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      const w = rect.width, h = rect.height;
-      const pad = 44;
-      const base = Math.min(w - pad * 2, h - pad * 2) * 0.47;
-      const s = base * state.transform.scale;
-      return [w / 2 + wx * s + state.transform.x, h / 2 - wy * s + state.transform.y];
+    // Use one projection for drawing, hovering and selecting, including in the compact view.
+    function mapProjection(w, h) {
+      const { minX, maxX, minY, maxY } = state.mapData;
+      const scaleX = (w - 24) / Math.max(0.01, maxX - minX);
+      const scaleY = (h - 24) / Math.max(0.01, maxY - minY);
+      const s = Math.max(1, Math.min(scaleX, scaleY)) * state.transform.scale;
+      return {
+        s,
+        cx: (w - (maxX + minX) * s) / 2 + state.transform.x,
+        cy: (h + (maxY + minY) * s) / 2 + state.transform.y,
+      };
     }
 
     const bgCanvas = document.createElement("canvas");
     const bgCtx = bgCanvas.getContext("2d");
     let bgCacheKey = "";
     const chunkMetaCache = new Map();
-    let tipFetchTimer = null;
-    let tipHoverId = null;
 
     async function loadMap() {
       if (!state.mapData) {
@@ -2786,7 +2074,9 @@
         if (!res.ok) throw new Error(`Map HTTP ${res.status}`);
         const buf = await res.arrayBuffer();
         const dv = new DataView(buf);
-        const count = Math.floor(buf.byteLength / 16);
+        if (!buf.byteLength || buf.byteLength % 16) throw new Error("Invalid map data");
+        const count = buf.byteLength / 16;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         const ids = new Int32Array(count);
         const xs = new Float32Array(count);
         const ys = new Float32Array(count);
@@ -2797,9 +2087,13 @@
           xs[i] = dv.getFloat32(off + 4, true);
           ys[i] = dv.getFloat32(off + 8, true);
           cats[i] = dv.getUint32(off + 12, true);
+          minX = Math.min(minX, xs[i]);
+          maxX = Math.max(maxX, xs[i]);
+          minY = Math.min(minY, ys[i]);
+          maxY = Math.max(maxY, ys[i]);
         }
         state.mapData = {
-          count, ids, xs, ys, cats,
+          count, ids, xs, ys, cats, minX, maxX, minY, maxY,
           titles: tData?.titles || null,
           titleIdx: tData?.idx || null,
           catOffsets: tData?.cat_offsets || null,
@@ -2822,7 +2116,7 @@
       ctx.closePath();
     }
 
-    function rebuildBgCanvas(w, h, dpr, isLight, hasFocus, baseR) {
+    function rebuildBgCanvas(w, h, dpr, baseR) {
       const md = state.mapData;
       const cw = Math.max(1, Math.floor(w * dpr));
       const ch = Math.max(1, Math.floor(h * dpr));
@@ -2833,17 +2127,14 @@
       bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       bgCtx.clearRect(0, 0, w, h);
 
-      const pad = 44;
-      const s = Math.min(w - pad * 2, h - pad * 2) * 0.47 * state.transform.scale;
-      const cx = w / 2 + state.transform.x;
-      const cy = h / 2 + state.transform.y;
+      const { s, cx, cy } = mapProjection(w, h);
       const catMask = [
         state.categories.has("ancap"),
         state.categories.has("anag"),
         state.categories.has("article"),
         state.categories.has("yt"),
       ];
-      const baseR2 = md.count > 5000 ? Math.max(1.15, baseR * 0.58) : baseR;
+
 
       // Draw per category (yt first so books/articles stay visible on top)
       const order = [3, 2, 1, 0];
@@ -2852,8 +2143,8 @@
         if (!catMask[cIdx]) continue;
         const isYt = cIdx === 3;
         const step = isYt ? Math.max(1, Math.floor(count / 1500)) : 1;
-        const r = isYt ? Math.max(1.7, baseR2 * 1.45) : Math.max(2.1, baseR2 * 1.7);
-        const alpha = isYt ? (hasFocus ? 0.55 : 1.0) : (hasFocus ? 0.65 : 1.0);
+        const r = baseR * (isYt ? 1 : 1.15);
+        const alpha = isYt ? 0.63 : 0.85;
 
         bgCtx.globalAlpha = alpha;
         bgCtx.fillStyle = CAT_COLORS[cIdx];
@@ -2872,30 +2163,26 @@
 
     function drawMap() {
       const md = state.mapData;
-      const rect = canvas.parentElement.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       const w = rect.width, h = rect.height;
       ctx.clearRect(0, 0, w, h);
-      if (!md) return;
+      if (!md || !w || !h) return;
 
       const dpr = window.devicePixelRatio || 1;
       const isLight = document.documentElement.dataset.theme === "light";
       const accentYellow = "#facc15";
       const oppColor = isLight ? "#09090b" : "#fafafa";
       const pointRing = isLight ? "rgba(9, 9, 11, 0.65)" : "rgba(250, 250, 250, 0.45)";
-      const hasFocus = state.queryPos !== null;
-      const baseR = Math.max(2.3, Math.min(5.8, 2.7 * Math.sqrt(state.transform.scale)));
+      const baseR = Math.min(4, Math.max(1.15, Math.min(w, h) / 260) * Math.sqrt(state.transform.scale));
 
-      const key = `${w.toFixed(0)}|${h.toFixed(0)}|${dpr}|${isLight ? 1 : 0}|${hasFocus ? 1 : 0}|${state.mapStyle}|${state.transform.x.toFixed(1)}|${state.transform.y.toFixed(1)}|${state.transform.scale.toFixed(4)}|${Array.from(state.categories).sort().join(",")}`;
+      const key = `${w.toFixed(0)}|${h.toFixed(0)}|${dpr}|${state.transform.x.toFixed(1)}|${state.transform.y.toFixed(1)}|${state.transform.scale.toFixed(4)}|${Array.from(state.categories).sort().join(",")}`;
       if (key !== bgCacheKey) {
-        rebuildBgCanvas(w, h, dpr, isLight, hasFocus, baseR);
+        rebuildBgCanvas(w, h, dpr, baseR);
         bgCacheKey = key;
       }
       ctx.drawImage(bgCanvas, 0, 0, w, h);
 
-      const pad = 44;
-      const s = Math.min(w - pad * 2, h - pad * 2) * 0.47 * state.transform.scale;
-      const cx = w / 2 + state.transform.x;
-      const cy = h / 2 + state.transform.y;
+      const { s, cx, cy } = mapProjection(w, h);
 
       // Draw active K neighbors at full opacity on top of cached background
       for (let idx = 0; idx < state.results.length; idx++) {
@@ -2935,7 +2222,7 @@
           ancap: isLight ? "#ca8a04" : "#facc15",
           article: isLight ? "#ea580c" : "#f97316",
           anag: isLight ? "#52525b" : "#a1a1aa",
-          yt: isLight ? "#e11d48" : "#f43f5e",
+          yt: isLight ? "#dc2626" : "#ff0033",
         };
         const srcAlpha = {
           ancap: isLight ? "rgba(202, 138, 4, 0.35)" : "rgba(250, 204, 21, 0.38)",
@@ -2996,7 +2283,7 @@
 
         ctx.save();
         ctx.shadowColor = queryCyan;
-        ctx.shadowBlur = isLight ? 10 : 16;
+        ctx.shadowBlur = 4;
         if (state.queryChunkId === null) {
           drawStar(qx, qy, 11, 5);
           ctx.fillStyle = queryCyan;
@@ -3006,7 +2293,7 @@
           ctx.stroke();
         } else {
           ctx.beginPath();
-          ctx.arc(qx, qy, baseR + 5.5, 0, Math.PI * 2);
+          ctx.arc(qx, qy, baseR + 4, 0, Math.PI * 2);
           ctx.fillStyle = oppColor;
           ctx.fill();
           ctx.lineWidth = 2.6;
@@ -3020,12 +2307,9 @@
     function findNearestDot(mx, my) {
       const md = state.mapData;
       if (!md) return null;
-      const rect = canvas.parentElement.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       const w = rect.width, h = rect.height;
-      const pad = 44;
-      const s = Math.min(w - pad * 2, h - pad * 2) * 0.47 * state.transform.scale;
-      const cx = w / 2 + state.transform.x;
-      const cy = h / 2 + state.transform.y;
+      const { s, cx, cy } = mapProjection(w, h);
       const catMask = [
         state.categories.has("ancap"),
         state.categories.has("anag"),
@@ -3089,18 +2373,20 @@
         }
       }
       tip.style.borderColor = catCol;
-      tip.innerHTML = `<span style="color:${catCol};font-family:var(--mono);font-weight:700;">${esc(cidLabel)}</span> <span style="color:${catCol};">${esc(CAT_LABELS[cat])}</span>${title ? `<div style="margin-top:2px;color:var(--white);">${esc(title)}</div>` : ""}`;
-      tip.style.left = `${Math.min(mx + 14, rect.width - 260)}px`;
-      tip.style.top = `${Math.max(10, my - 12)}px`;
+      tip.innerHTML = `<strong>${esc(cidLabel)}</strong> · ${esc(CAT_LABELS[cat])}${title ? `<div>${esc(title)}</div>` : ""}`;
       tip.style.display = "block";
+      const left = mx + 14 + tip.offsetWidth < rect.width ? mx + 14 : mx - tip.offsetWidth - 14;
+      tip.style.left = Math.max(4, left) + "px";
+      tip.style.top = Math.max(4, Math.min(my - 12, rect.height - tip.offsetHeight - 4)) + "px";
     }
 
-    canvas.addEventListener("mousedown", e => { dragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY; });
-    window.addEventListener("mouseup", () => { dragging = false; });
-    canvas.addEventListener("mousemove", e => {
+    canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); dragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY; });
+    canvas.addEventListener("lostpointercapture", () => { dragging = false; });
+    canvas.addEventListener("pointermove", e => {
       const rect = canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left, my = e.clientY - rect.top;
       if (dragging) {
+        document.getElementById("mapTooltip").style.display = "none";
         const dx = e.clientX - lastX, dy = e.clientY - lastY;
         if (Math.abs(dx) + Math.abs(dy) > 2) dragMoved = true;
         state.transform.x += dx; state.transform.y += dy;
@@ -3123,20 +2409,24 @@
       const hit = findNearestDot(e.clientX - rect.left, e.clientY - rect.top);
       if (hit) searchFromChunk(hit.id);
     });
-    canvas.addEventListener("wheel", e => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+    function zoom(factor) {
       state.transform.scale = Math.max(0.5, Math.min(25, state.transform.scale * factor));
       drawMap();
+    }
+    document.getElementById("zoomIn").addEventListener("click", () => zoom(1.4));
+    document.getElementById("zoomOut").addEventListener("click", () => zoom(1 / 1.4));
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18);
     }, { passive: false });
 
     function rerunCurrentQuery() {
-      if (state.lastPayload?.mode === "text" && document.getElementById("queryInput").value.trim()) {
-        runTextSearch(false);
+      drawMap();
+      if (state.ragAbort) return;
+      if (state.lastPayload?.mode === "text" && state.lastPayload.query) {
+        runTextSearch(false, false, state.lastPayload.query);
       } else if (state.queryChunkId !== null) {
         searchFromChunk(state.queryChunkId);
-      } else {
-        drawMap();
       }
     }
 
@@ -3145,6 +2435,8 @@
       if (!skipSave) { try { localStorage.setItem("urza_lang", state.lang); } catch (_) {} }
       document.getElementById("langBtnCs").classList.toggle("active", state.lang === "cs");
       document.getElementById("langBtnEn").classList.toggle("active", state.lang === "en");
+      document.getElementById("langBtnCs").setAttribute("aria-pressed", state.lang === "cs");
+      document.getElementById("langBtnEn").setAttribute("aria-pressed", state.lang === "en");
       document.getElementById("readerLangCs").classList.toggle("active", state.lang !== "en");
       document.getElementById("readerLangEn").classList.toggle("active", state.lang === "en");
       if (state.lastPayload) renderResults(state.lastPayload, true);
@@ -3162,6 +2454,7 @@
       const q = fInput.value.trim();
       if (!q) return;
       fInput.value = "";
+      fInput.style.height = "";
       runTextSearch(true, true, q);
     }
     document.getElementById("chatSendBtn").addEventListener("click", () => {
@@ -3172,38 +2465,43 @@
       sendChatFollowup();
     });
     document.getElementById("chatFollowupInput").addEventListener("keydown", e => {
-      if (e.key === "Enter") { e.preventDefault(); sendChatFollowup(); }
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChatFollowup(); }
     });
-    function resetToEmptyChat(opts = {}) {
-      if (state.ragAbort) { state.ragAbort.abort(); state.ragAbort = null; }
+    const chatInput = document.getElementById("chatFollowupInput");
+    function resizeInput() {
+      chatInput.style.height = "auto";
+      chatInput.style.height = chatInput.scrollHeight + "px";
+    }
+    chatInput.addEventListener("input", resizeInput);
+    window.addEventListener("resize", resizeInput);
+    document.querySelectorAll(".suggestions button").forEach(button => {
+      button.addEventListener("click", () => {
+        chatInput.value = button.textContent.trim();
+        resizeInput();
+        chatInput.focus();
+      });
+    });
+
+    function setSending(sending) {
+      const btn = document.getElementById("chatSendBtn");
+      btn.title = sending ? "Stop" : "Send";
+      btn.setAttribute("aria-label", btn.title);
+      document.getElementById("chatCard").classList.toggle("loading", sending);
+    }
+
+    function resetToEmptyChat() {
+      state.ragAbort?.abort();
       state.chatHistory = [];
-      const chatCard = document.getElementById("chatCard");
-      const row = document.getElementById("chatFollowupRow");
-      const ragBody = document.getElementById("ragBody");
-      const stepsEl = document.getElementById("ragSteps");
-      if (chatCard) {
-        chatCard.classList.add("visible");
-        chatCard.classList.remove("loading");
-      }
-      if (stepsEl) stepsEl.style.display = "flex";
-      const chatSendBtn = document.getElementById("chatSendBtn");
-      if (chatSendBtn) chatSendBtn.textContent = "Send";
+      document.getElementById("chatCard").classList.add("empty");
+      document.getElementById("ragBody").textContent = "";
+      setSending(false);
       setRagStep("stepEmbed", "", "1. Embed");
       setRagStep("stepSearch", "", "2. pg");
-      setRagStep("stepFilter", "", "3. Rerank");
-      setRagStep("stepRead", "", "4. Reading");
-      setRagStep("stepThink", "", "5. Thinking");
-      setRagStep("stepStream", "", "6. Responding");
-      if (ragBody) {
-        setBotAvatarState("yapping");
-        const botRow = document.getElementById("ragBotRow");
-        if (botRow) botRow.style.display = "flex";
-        ragBody.style.display = "block";
-        ragBody.innerHTML = `<span class="muted">Ask a question below to start an 8-turn chat with Urza (chunks are deduplicated across the active window).</span>`;
-      }
+      resetAnswerSteps();
       renderChatHistory();
-      if (row) row.style.display = "flex";
-      if (!opts.skipFocus) document.getElementById("chatFollowupInput")?.focus();
+      chatInput.value = "";
+      chatInput.style.height = "";
+      chatInput.focus();
     }
     document.getElementById("chatResetBtn").addEventListener("click", resetToEmptyChat);
     document.getElementById("openReaderBtn").addEventListener("click", () => openReaderModal("ancap"));
@@ -3213,28 +2511,6 @@
     document.getElementById("tabArticles").addEventListener("click", () => switchReaderTab("articles"));
     document.getElementById("readerLangCs").addEventListener("click", () => setLang("cs"));
     document.getElementById("readerLangEn").addEventListener("click", () => setLang("en"));
-    document.getElementById("closeChatBtn").addEventListener("click", () => document.getElementById("chatModal").classList.remove("open"));
-    document.getElementById("chatModal").addEventListener("click", e => {
-      if (e.target.id === "chatModal") document.getElementById("chatModal").classList.remove("open");
-    });
-    document.getElementById("chatForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const inp = document.getElementById("chatInput");
-      const msg = inp.value.trim();
-      if (!msg) return;
-      const box = document.getElementById("chatMessages");
-      const uEl = document.createElement("div");
-      uEl.className = "chat-msg user";
-      uEl.textContent = msg;
-      box.appendChild(uEl);
-      inp.value = "";
-      const bEl = document.createElement("div");
-      bEl.className = "chat-msg bot";
-      bEl.textContent = "OK";
-      box.appendChild(bEl);
-      box.scrollTop = box.scrollHeight;
-    });
-
     document.getElementById("helpBtn").addEventListener("click", () => document.getElementById("helpModal").classList.add("open"));
     document.getElementById("closeHelpBtn").addEventListener("click", () => document.getElementById("helpModal").classList.remove("open"));
     document.getElementById("helpModal").addEventListener("click", e => {
@@ -3242,10 +2518,11 @@
     });
     window.addEventListener("keydown", e => {
       if (e.key === "Escape") {
+        if (document.querySelector(":popover-open")) return;
+        if (!document.querySelector(".open") && workspace.classList.contains("view-map")) applyView("both");
         closeReaderModal();
         closeYtModal();
         document.getElementById("helpModal").classList.remove("open");
-        document.getElementById("chatModal").classList.remove("open");
       }
     });
 
@@ -3268,8 +2545,6 @@
     function applyTheme(theme) {
       const t = theme === "light" ? "light" : "dark";
       document.documentElement.dataset.theme = t;
-      const btn = document.getElementById("themeToggleBtn");
-      if (btn) btn.textContent = t === "light" ? "☾" : "☀";
       try { localStorage.setItem("urza_theme", t); } catch (_) {}
       drawMap();
     }
@@ -3310,43 +2585,54 @@
           state.categories.add(c);
           chip.classList.add("active");
         }
+        chip.setAttribute("aria-pressed", state.categories.has(c));
         rerunCurrentQuery();
       });
     });
 
-    (() => {
-      const col = document.getElementById("leftCol");
-      const sw = document.getElementById("leftViewSwitch");
-      const flipBtn = document.getElementById("swapLeftStackBtn");
-      if (!col || !sw) return;
-      const applyView = view => {
-        col.classList.remove("view-map", "view-chat");
-        if (view === "map") col.classList.add("view-map");
-        else if (view === "chat") col.classList.add("view-chat");
-        sw.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.view === view));
-        try { localStorage.setItem("urza_left_view", view); } catch (_) {}
-        resizeCanvas();
-      };
-      sw.querySelectorAll("button").forEach(b => b.addEventListener("click", () => applyView(b.dataset.view)));
-      if (flipBtn) {
-        let flipped = localStorage.getItem("urza_left_flipped") === "1";
-        const applyFlip = () => {
-          col.classList.toggle("stack-flipped", flipped);
-          flipBtn.classList.toggle("active-toggle", flipped);
-          resizeCanvas();
-        };
-        flipBtn.addEventListener("click", () => {
-          flipped = !flipped;
-          localStorage.setItem("urza_left_flipped", flipped ? "1" : "0");
-          applyFlip();
-        });
-        applyFlip();
-      }
-      try {
-        const savedView = localStorage.getItem("urza_left_view");
-        if (savedView && ["both", "map", "chat"].includes(savedView)) applyView(savedView);
-      } catch (_) {}
-    })();
+    const workspace = document.getElementById("workspace");
+    const expandBtn = document.getElementById("expandMapBtn");
+    const viewButtons = document.querySelectorAll("#leftViewSwitch button");
+    function applyView(view) {
+      workspace.classList.toggle("view-map", view === "map");
+      workspace.classList.toggle("view-chat", view === "chat");
+      viewButtons.forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.view === view);
+        btn.setAttribute("aria-pressed", btn.dataset.view === view);
+      });
+      expandBtn.title = view === "map" ? "Restore split view" : "Expand map";
+      expandBtn.setAttribute("aria-label", expandBtn.title);
+      try { localStorage.setItem("urza_left_view", view); } catch (_) {}
+      resizeCanvas();
+    }
+    viewButtons.forEach(btn => btn.addEventListener("click", () => {
+      applyView(btn.dataset.view);
+      document.getElementById("settings").hidePopover();
+    }));
+    expandBtn.addEventListener("click", () => {
+      applyView(workspace.classList.contains("view-map") ? "both" : "map");
+      document.getElementById("mapPane").scrollIntoView({block: "nearest"});
+    });
+    const flipBtn = document.getElementById("swapLeftStackBtn");
+    function applyFlip(flipped) {
+      workspace.classList.toggle("stack-flipped", flipped);
+      flipBtn.classList.toggle("active-toggle", flipped);
+      flipBtn.lastChild.textContent = flipped ? "Move map above sources" : "Move map below sources";
+      try { localStorage.setItem("urza_left_flipped", flipped ? "1" : "0"); } catch (_) {}
+    }
+    flipBtn.addEventListener("click", () => applyFlip(!workspace.classList.contains("stack-flipped")));
+    try {
+      applyView(localStorage.getItem("urza_left_view") || "both");
+      applyFlip(localStorage.getItem("urza_left_flipped") === "1");
+    } catch (_) {}
+
+    const settings = document.getElementById("sourceSettings");
+    settings.addEventListener("toggle", () => {
+      if (!settings.matches(":popover-open")) return;
+      const rect = document.querySelector('[popovertarget="sourceSettings"]').getBoundingClientRect();
+      settings.style.left = Math.max(8, rect.right - settings.offsetWidth) + "px";
+      settings.style.top = (rect.bottom + settings.offsetHeight < innerHeight - 8 ? rect.bottom : rect.top - settings.offsetHeight) + "px";
+    });
 
     document.getElementById("resetZoomBtn").addEventListener("click", () => { state.transform = { x: 0, y: 0, scale: 1 }; drawMap(); });
     document.getElementById("randomDotBtn").addEventListener("click", async () => {
@@ -3354,11 +2640,11 @@
     });
     window.addEventListener("resize", resizeCanvas);
 
-    // Draggable desktop split pane + ResizeObserver for rock-solid resizing
+    // Keep the canvas in sync with the resizable sidebar.
     (() => {
       const ws = document.getElementById("workspace");
       const handle = document.getElementById("splitHandle");
-      const mapPane = document.getElementById("mapPane");
+      const mapPane = canvas.parentElement;
       if (typeof ResizeObserver !== "undefined" && mapPane) {
         new ResizeObserver(() => resizeCanvas()).observe(mapPane);
       }
@@ -3378,9 +2664,9 @@
         const pct = Math.max(25, Math.min(75, ((clientX - rect.left) / rect.width) * 100));
         if (ws.classList.contains("swapped")) {
           ws.style.setProperty("--res-col", `${pct.toFixed(2)}fr`);
-          ws.style.setProperty("--map-col", `${(100 - pct).toFixed(2)}fr`);
+          ws.style.setProperty("--chat-col", `${(100 - pct).toFixed(2)}fr`);
         } else {
-          ws.style.setProperty("--map-col", `${pct.toFixed(2)}fr`);
+          ws.style.setProperty("--chat-col", `${pct.toFixed(2)}fr`);
           ws.style.setProperty("--res-col", `${(100 - pct).toFixed(2)}fr`);
         }
         resizeCanvas();
@@ -3403,7 +2689,8 @@
       const ws = document.getElementById("workspace");
       const btn = document.getElementById("swapColsBtn");
       if (!ws || !btn) return;
-      let swapped = localStorage.getItem("colsSwapped") === "1";
+      let swapped = false;
+      try { swapped = localStorage.getItem("colsSwapped") === "1"; } catch (_) {}
       const apply = () => {
         ws.classList.toggle("swapped", swapped);
         btn.classList.toggle("active-toggle", swapped);
@@ -3411,17 +2698,25 @@
       };
       btn.addEventListener("click", () => {
         swapped = !swapped;
-        localStorage.setItem("colsSwapped", swapped ? "1" : "0");
+        try { localStorage.setItem("colsSwapped", swapped ? "1" : "0"); } catch (_) {}
         apply();
       });
       apply();
     })();
 
-    (async () => {
-      await loadStats();
-      await loadMap();
-      searchFromChunk(0);
-    })();
+    async function initializeMap() {
+      const fallback = document.getElementById("mapFallback");
+      try {
+        await loadMap();
+        fallback.hidden = true;
+        if (!state.lastPayload && !document.getElementById("searchBtn").disabled) searchFromChunk(0);
+      } catch {
+        fallback.hidden = false;
+      }
+    }
+    document.getElementById("retryMap").addEventListener("click", initializeMap);
+    loadStats();
+    initializeMap();
   </script>
 </body>
 </html>
