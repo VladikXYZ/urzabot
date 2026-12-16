@@ -1428,15 +1428,16 @@
             <span class="rag-step" id="stepRead">4. Reading</span>
             <span class="rag-step" id="stepThink">5. Thinking</span>
             <span class="rag-step" id="stepStream">6. Responding</span>
+            <span class="rag-step" id="stepDone">7. Done</span>
           </div>
         </div>
       </div>
 
       <div class="results-settings-bar">
-        <div class="k-box" title="Number of nearest neighbors (4–32)">
+        <div class="k-box" title="Number of nearest neighbors (4–16)">
           <label for="kInput">K</label>
           <button type="button" class="k-step-btn" id="kDecBtn" aria-label="Decrease K">−</button>
-          <input id="kInput" type="number" min="4" max="32" value="8" />
+          <input id="kInput" type="number" min="4" max="16" value="8" />
           <button type="button" class="k-step-btn" id="kIncBtn" aria-label="Increase K">+</button>
         </div>
 
@@ -2098,6 +2099,7 @@
       setRagStep("stepRead", "", "4. Reading");
       setRagStep("stepThink", "", "5. Thinking");
       setRagStep("stepStream", "", "6. Responding");
+      setRagStep("stepDone", "", "7. Done");
 
       const chatSendBtn = document.getElementById("chatSendBtn");
       let ragController = null;
@@ -2184,6 +2186,7 @@
       let readProcessed = 0;
       let readTotal = 0;
       let tokenCount = 0;
+      let thinkTokens = 0;
       let currentTurnChunkIds = [];
       let reusedChunkCount = 0;
       let filterCandidates = data.results.length;
@@ -2313,17 +2316,16 @@
               setBotAvatarState("reading");
             }
             if (msg.phase === "thinking") {
-              setRagStep("stepRead", "done", "4. Reading");
-              setRagStep("stepStream", "active", "5. Thinking...");
-            }
-            if (msg.phase === "thinking") {
+              thinkTokens = typeof msg.tokens === "number" ? msg.tokens : (thinkTokens + 1);
               if (!thinkingAt) {
                 thinkingAt = performance.now();
                 const readMs = filterDoneAt ? (thinkingAt - filterDoneAt) : (thinkingAt - tStart);
                 const prefillTxt = overlapSavedMs > 0 ? ` • ⚡ -${fmtTime(overlapSavedMs)}` : "";
                 setRagStep("stepRead", "done", `4. Reading (${fmtTime(readMs)}${prefillTxt})`);
-                setRagStep("stepThink", "active", "5. Thinking");
               }
+              const thinkSec = Math.max(0.1, (performance.now() - thinkingAt) / 1000);
+              const thinkTps = (thinkTokens / thinkSec).toFixed(1);
+              setRagStep("stepThink", "active", `5. Thinking (${thinkTokens} tok • ${thinkTps} t/s)`);
             }
             if (msg.token) {
               if (!firstTokenAt) {
@@ -2332,9 +2334,11 @@
                   const readMs = filterDoneAt ? (firstTokenAt - filterDoneAt) : (firstTokenAt - tStart);
                   const prefillTxt = overlapSavedMs > 0 ? ` • ⚡ -${fmtTime(overlapSavedMs)}` : "";
                   setRagStep("stepRead", "done", `4. Reading (${fmtTime(readMs)}${prefillTxt})`);
-                  setRagStep("stepThink", "done", "5. Thinking (0ms)");
+                  setRagStep("stepThink", "done", "5. Thinking (0 tok)");
                 } else {
-                  setRagStep("stepThink", "done", `5. Thinking (${fmtTime(firstTokenAt - thinkingAt)})`);
+                  const thinkMs = firstTokenAt - thinkingAt;
+                  const thinkTps = (thinkTokens / Math.max(0.1, thinkMs / 1000)).toFixed(1);
+                  setRagStep("stepThink", "done", `5. Thinking (${thinkTokens} tok • ${thinkTps} t/s • ${fmtTime(thinkMs)})`);
                 }
                 setRagStep("stepStream", "active", "6. Responding");
                 setBotAvatarState("yapping");
@@ -2347,8 +2351,10 @@
             }
             if (msg.done === true) {
               const genMs = firstTokenAt ? (performance.now() - firstTokenAt) : (msg.llm_ms || 0);
+              const tokStr = tokenCount > 0 ? `${tokenCount} tok • ` : "";
               const tpsStr = tokenCount > 0 && genMs > 0 ? `${(tokenCount / Math.max(0.1, genMs / 1000)).toFixed(1)} t/s • ` : "";
-              setRagStep("stepStream", "done", `6. Done (${tpsStr}${fmtTime(genMs)})`);
+              setRagStep("stepStream", "done", `6. Responding (${tokStr}${tpsStr}${fmtTime(genMs)})`);
+              setRagStep("stepDone", "done", `7. Done (${fmtTime(performance.now() - tStart)})`);
               if (acc.trim()) {
                 state.chatHistory.push({ role: "user", content: query, chunk_ids: currentTurnChunkIds });
                 state.chatHistory.push({ role: "assistant", content: acc.trim(), chunk_ids: [] });
@@ -3194,6 +3200,7 @@
       setRagStep("stepRead", "", "4. Reading");
       setRagStep("stepThink", "", "5. Thinking");
       setRagStep("stepStream", "", "6. Responding");
+      setRagStep("stepDone", "", "7. Done");
       if (ragBody) {
         setBotAvatarState("yapping");
         const botRow = document.getElementById("ragBotRow");
@@ -3282,7 +3289,7 @@
     document.getElementById("langBtnCs").addEventListener("click", () => setLang("cs"));
     document.getElementById("langBtnEn").addEventListener("click", () => setLang("en"));
     function setK(val, skipQuery = false) {
-      const next = Math.max(4, Math.min(32, parseInt(val, 10) || 8));
+      const next = Math.max(4, Math.min(16, parseInt(val, 10) || 8));
       state.k = next;
       document.getElementById("kInput").value = next;
       try { localStorage.setItem("urza_k", String(next)); } catch (_) {}

@@ -216,7 +216,7 @@ def prewarm_llm_prefix(is_cs: bool, result: dict | None = None) -> None:
                 "temperature": 0.0,
                 "cache_prompt": True,
                 "id_slot": 0,
-                "chat_template_kwargs": {"enable_thinking": False},
+                "chat_template_kwargs": {"enable_thinking": True},
             }
         ).encode("utf-8")
         req = urllib.request.Request(
@@ -301,7 +301,7 @@ class PipelinedPrefiller:
                     "temperature": 0.0,
                     "cache_prompt": True,
                     "id_slot": 0,
-                    "chat_template_kwargs": {"enable_thinking": False},
+                    "chat_template_kwargs": {"enable_thinking": True},
                 }
             ).encode("utf-8")
             req = urllib.request.Request(
@@ -503,7 +503,7 @@ def start_managed_llm(model_file: str, mtp: bool = False, mtp_n: int = 3) -> dic
         "-fa", "on",
         "--jinja",
         "--seed", "42",
-        "--reasoning-budget", "0",
+        "--reasoning-budget", "128",
         "--no-webui",
         "-lv", "1",
     ]
@@ -1943,13 +1943,13 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 llm_req_body = json.dumps(
                     {
                         "messages": messages,
-                        "max_tokens": max_tokens,
+                        "max_tokens": max_tokens + 128,
                         "temperature": 0.25,
                         "top_p": 0.9,
                         "min_p": 0.05,
                         "repeat_penalty": 1.05,
                         "cache_prompt": True,
-                        "chat_template_kwargs": {"enable_thinking": False},
+                        "chat_template_kwargs": {"enable_thinking": True},
                     }
                 ).encode("utf-8")
                 req = urllib.request.Request(
@@ -2087,7 +2087,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 llm_req_body = json.dumps(
                     {
                         "messages": messages,
-                        "max_tokens": max_tokens,
+                        "max_tokens": max_tokens + 128,
                         "temperature": 0.25,
                         "top_p": 0.9,
                         "min_p": 0.05,
@@ -2096,7 +2096,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                         "id_slot": 0,
                         "stream": True,
                         "return_progress": True,
-                        "chat_template_kwargs": {"enable_thinking": False},
+                        "chat_template_kwargs": {"enable_thinking": True},
                     }
                 ).encode("utf-8")
                 req = urllib.request.Request(
@@ -2113,7 +2113,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                         self.wfile.flush()
                         return
 
-                    thinking_sent = False
+                    reasoning_tokens = 0
                     with upstream:
                         for raw_line in upstream:
                             line = raw_line.decode("utf-8", errors="replace").strip()
@@ -2137,9 +2137,9 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                                     )
                                     self.wfile.flush()
                                 delta = chunk_obj.get("choices", [{}])[0].get("delta", {})
-                                if delta.get("reasoning_content") and not thinking_sent:
-                                    thinking_sent = True
-                                    self.wfile.write(f"data: {json.dumps({'phase': 'thinking'})}\n\n".encode("utf-8"))
+                                if delta.get("reasoning_content"):
+                                    reasoning_tokens += 1
+                                    self.wfile.write(f"data: {json.dumps({'phase': 'thinking', 'tokens': reasoning_tokens})}\n\n".encode("utf-8"))
                                     self.wfile.flush()
                                 token = delta.get("content")
                                 if token:
