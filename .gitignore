@@ -9,5 +9,7 @@ maintenance_status.txt
 *.service
 maintenance_server.py
 real_chunks/
+real_chunks_backup/
 old_chunks/
 best_chunks/
+texts/

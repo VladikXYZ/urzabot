@@ -19,6 +19,7 @@ import os
 import queue
 import re
 import signal
+import struct
 import subprocess
 import sys
 import threading
@@ -60,7 +61,7 @@ RERANKERS = {
     "mmbert": {"url": FILTER2_URL, "name": FILTER2_NAME},
 }
 FILTER_THRESHOLD = float(os.environ.get("FILTER_THRESHOLD", "0.10"))
-FILTER_TOP1_RATIO = float(os.environ.get("FILTER_TOP1_RATIO", "0.40"))
+FILTER_TOP1_RATIO = float(os.environ.get("FILTER_TOP1_RATIO", "0.50"))
 
 MODEL_CFG = {
     "key": "embeddinggemma_2",
@@ -88,13 +89,18 @@ MAP_TITLES_GZ: bytes | None = None
 MAP_POINT_COUNT: int = 0
 PAYLOAD_FD: int | None = None
 PAYLOAD_OFFSETS: np.ndarray | None = None
+TRANSCRIPTS_FD: int | None = None
+TRANSCRIPTS_IDX: list[dict] = []
+TRANSCRIPTS_BY_ID: dict[str, dict] = {}
 BOOKS_TOC_CACHE: dict | None = None
 PCA_BASIS: dict[str, dict] = {}
 REAL_DIR = ROOT_DIR / "real_chunks"
+TEXTS_DIR = ROOT_DIR / "texts"
 
 
 def load_binary_stores() -> None:
     global PAYLOAD_FD, PAYLOAD_OFFSETS, MAP_BIN_RAW, MAP_BIN_GZ, MAP_TITLES_RAW, MAP_TITLES_GZ, MAP_POINT_COUNT
+    global TRANSCRIPTS_FD, TRANSCRIPTS_IDX, TRANSCRIPTS_BY_ID
     payload_path = REAL_DIR / "payloads.bin"
     idx_path = REAL_DIR / "payloads_idx.npy"
     map_path = REAL_DIR / "map_points.bin"
@@ -118,6 +124,22 @@ def load_binary_stores() -> None:
         MAP_TITLES_RAW = traw
         MAP_TITLES_GZ = gzip.compress(traw, compresslevel=6)
 
+    if TRANSCRIPTS_FD is not None:
+        try:
+            os.close(TRANSCRIPTS_FD)
+        except OSError:
+            pass
+        TRANSCRIPTS_FD = None
+    TRANSCRIPTS_IDX = []
+    TRANSCRIPTS_BY_ID = {}
+    tr_idx_path = TEXTS_DIR / "transcripts_idx.json"
+    tr_bin_path = TEXTS_DIR / "transcripts.bin"
+    if tr_idx_path.is_file() and tr_bin_path.is_file():
+        TRANSCRIPTS_FD = os.open(str(tr_bin_path), os.O_RDONLY)
+        raw_idx = json.loads(tr_idx_path.read_text(encoding="utf-8"))
+        TRANSCRIPTS_IDX = sorted(raw_idx, key=lambda r: r.get("date") or "", reverse=True)
+        TRANSCRIPTS_BY_ID = {str(r["video_id"]): r for r in TRANSCRIPTS_IDX if r.get("video_id")}
+
 
 def get_chunk_payload(cid: int) -> dict | None:
     if PAYLOAD_FD is None or PAYLOAD_OFFSETS is None:
@@ -127,7 +149,21 @@ def get_chunk_payload(cid: int) -> dict | None:
     off = int(PAYLOAD_OFFSETS[cid, 0])
     length = int(PAYLOAD_OFFSETS[cid, 1])
     raw = os.pread(PAYLOAD_FD, length, off)
-    return json.loads(raw.decode("utf-8"))
+    meta = json.loads(raw.decode("utf-8"))
+    meta.setdefault("id", int(cid))
+    if "category" not in meta:
+        if MAP_BIN_RAW is not None and (cid * 16 + 16) <= len(MAP_BIN_RAW):
+            cidx = struct.unpack_from("<I", MAP_BIN_RAW, cid * 16 + 12)[0]
+            if 0 <= cidx < len(VALID_CATEGORIES):
+                meta["category"] = VALID_CATEGORIES[cidx]
+        if "category" not in meta:
+            ch = str(meta.get("chunk_id", ""))
+            meta["category"] = "ancap" if ch.startswith("AC") else "anag" if ch.startswith("AG") else "article" if ch.startswith("AR") else "yt"
+    if "src" not in meta and "source" in meta:
+        meta["src"] = meta["source"]
+    if "time_sec" not in meta and "time" in meta:
+        meta["time_sec"] = meta["time"]
+    return meta
 
 
 def norm_lang(lang: str | None) -> str:
@@ -497,13 +533,15 @@ def start_managed_llm(model_file: str, mtp: bool = False, mtp_n: int = 3) -> dic
         "--device", "none",
         "-ngl", "0",
         "-t", "2",
+        "-tb", "4",
         "--ctx-size", "16384",
+        "-b", "256",
         "-ub", "256",
         "-np", "1",
         "-fa", "on",
         "--jinja",
         "--seed", "42",
-        "--reasoning-budget", "128",
+        "--reasoning-budget", "80",
         "--no-webui",
         "-lv", "1",
     ]
@@ -962,10 +1000,9 @@ def filter_chunks_with_reranker(
     try:
         if progress_cb is not None:
             with ThreadPoolExecutor(max_workers=len(passages)) as pool:
-                fut_to_idx = {pool.submit(_score_batch, [doc]): i for i, doc in enumerate(passages)}
+                futs = [pool.submit(_score_batch, [doc]) for doc in passages]
                 done_n = 0
-                for fut in as_completed(fut_to_idx):
-                    i = fut_to_idx[fut]
+                for i, fut in enumerate(futs):
                     for _, sc in fut.result():
                         raw_scores[i] = sc
                     sc_i = raw_scores[i]
@@ -981,7 +1018,12 @@ def filter_chunks_with_reranker(
                         passed_order.append(c_copy)
                         on_pass_cb(c_copy)
                     done_n += 1
-                    progress_cb(done_n, len(passages))
+                    cid_i = candidates[i].get("id")
+                    kept_i = sc_i >= max(threshold, best_so_far * top1_ratio)
+                    try:
+                        progress_cb(done_n, len(passages), cid_i, sc_i, kept_i)
+                    except TypeError:
+                        progress_cb(done_n, len(passages))
         else:
             for local_idx, sc in _score_batch(passages):
                 if 0 <= local_idx < len(raw_scores):
@@ -1008,7 +1050,7 @@ def filter_chunks_with_reranker(
         return passed_order, filter_ms, len(candidates), scores_by_id, rerank_name
 
     passing = [item for item in scored if item[1] >= eff_threshold]
-    passing.sort(key=lambda item: (-item[1], item[0]))
+    passing.sort(key=lambda item: item[0])
     selected = passing if max_keep is None else passing[:max_keep]
     kept = []
     for _, sc, c in selected:
@@ -1074,7 +1116,8 @@ SYSTEM_PROMPT_CS = (
     "1. ČISTÁ ČEŠTINA: Piš spisovně, přirozeně a věcně v 1. osobě (bez frází 'Tvrdím, že...', 'V kontextu...' a bez 3. osoby 'Urza říká').\n"
     "2. SYNTÉZA ÚRYVKŮ: Propoj hlavní myšlenky z relevantních úryvků (upřednostni ty s vyšší relevantností %).\n"
     "3. EXTRÉMNĚ STRUČNĚ: Odpověz v JEDNOM krátkém odstavci o 2 až 4 holých, úderných větách (max ~90 slov), aby se odpověď vždy vešla do limitu. Žádná omáčka ani opakování. Každou větu dokonči.\n"
-    "4. PŘESNOST: Vycházej výhradně z úryvků; pokud odpověď chybí, řekni to jednou větou."
+    "4. PŘESNOST: Vycházej výhradně z úryvků; pokud odpověď chybí, řekni to jednou větou.\n"
+    "5. ROZVAHA: Vnitřní úvahu drž extrémně krátkou (max 2 stručné odrážky, do 50 slov)."
 )
 
 SYSTEM_PROMPT_EN = (
@@ -1083,7 +1126,8 @@ SYSTEM_PROMPT_EN = (
     "1. DIRECT STYLE: Write clearly in first person without filler openers or third-person references ('Urza says').\n"
     "2. SYNTHESIZE: Combine key points from the highest-relevance % excerpts.\n"
     "3. ULTRA-CONCISE: Reply in ONE short paragraph of 2 to 4 crisp sentences (under ~90 words) so it always fits cleanly within the token limit. No fluff or repetition. Finish every sentence.\n"
-    "4. GROUNDING: Rely strictly on the excerpts; if missing, say so in one sentence."
+    "4. GROUNDING: Rely strictly on the excerpts; if missing, say so in one sentence.\n"
+    "5. THINKING: Keep your internal thought ultra-brief (max 2 short bullet points, under 50 words)."
 )
 
 
@@ -1470,6 +1514,20 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 self.handle_articles(qs)
                 return
 
+            if path == "/api/transcripts":
+                self.handle_transcripts(qs)
+                return
+
+            if path == "/api/transcript":
+                vid = qs.get("id", [""])[0].strip()
+                self.handle_transcript_detail(vid)
+                return
+
+            if path.startswith("/api/transcript/"):
+                vid = path.split("/")[-1].strip()
+                self.handle_transcript_detail(vid)
+                return
+
             if path.startswith("/api/chunk/"):
                 cid = int(path.split("/")[-1])
                 self.handle_chunk_detail(cid)
@@ -1820,6 +1878,50 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
         ]
         self.send_json({"total": total, "offset": offset, "limit": limit, "items": items})
 
+    def handle_transcripts(self, qs: dict) -> None:
+        limit = min(max(int(qs.get("limit", ["60"])[0]), 1), 200)
+        offset = max(int(qs.get("offset", ["0"])[0]), 0)
+        q = qs.get("q", [""])[0].strip().lower()[:80]
+
+        if q:
+            filtered = [
+                r for r in TRANSCRIPTS_IDX
+                if q in (r.get("title_cs") or "").lower()
+                or q in (r.get("title_en") or "").lower()
+                or q in (r.get("date") or "").lower()
+                or q in (r.get("video_id") or "").lower()
+            ]
+        else:
+            filtered = TRANSCRIPTS_IDX
+
+        total = len(filtered)
+        page = filtered[offset:offset + limit]
+        items = [
+            {
+                "video_id": r["video_id"],
+                "url": r.get("url", ""),
+                "title_cs": r.get("title_cs", ""),
+                "title_en": r.get("title_en", ""),
+                "date": r.get("date", ""),
+                "duration": r.get("duration", 0),
+                "n_segments": r.get("n_segments", 0),
+            }
+            for r in page
+        ]
+        self.send_json({"total": total, "offset": offset, "limit": limit, "items": items})
+
+    def handle_transcript_detail(self, video_id: str) -> None:
+        if not video_id or TRANSCRIPTS_FD is None:
+            self.send_error_json("Transcript not found", HTTPStatus.NOT_FOUND)
+            return
+        meta = TRANSCRIPTS_BY_ID.get(video_id)
+        if not meta:
+            self.send_error_json("Transcript not found", HTTPStatus.NOT_FOUND)
+            return
+        raw_gz = os.pread(TRANSCRIPTS_FD, int(meta["length"]), int(meta["offset"]))
+        doc = json.loads(gzip.decompress(raw_gz).decode("utf-8"))
+        self.send_json(doc)
+
     def _do_embed_search(self, body: dict) -> dict:
         assert POOL is not None
         text = str(body.get("query", "")).strip()
@@ -1895,7 +1997,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
         lang = body.get("lang", "cs")
         use_llm_filter = bool(body.get("llm_filter", True))
         reranker_key = str(body.get("reranker", "mmbert")).strip().lower()
-        prewarm = bool(body.get("prewarm", True))
+        prewarm = True
         history = body.get("history") if isinstance(body.get("history"), list) else []
         is_cs = lang == "cs" or (lang != "en" and looks_czech(query))
 
@@ -1934,16 +2036,17 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 )
                 llm_ms = round((time.perf_counter() - t_all) * 1000.0, 2)
             else:
+                use_pipelined = use_llm_filter and len(chunks) > 1 and prewarm
                 if history:
                     messages, new_chunk_ids, reused_chunk_ids = build_chat_messages(
-                        history, query, kept, max_chunks=len(kept), lang=lang, merge=(not (use_llm_filter and len(chunks) > 1 and prewarm))
+                        history, query, kept, max_chunks=len(kept), lang=lang, merge=not use_pipelined
                     )
                 else:
-                    messages = build_rag_messages(query, kept, max_chunks=len(kept), lang=lang, merge=(not (use_llm_filter and len(chunks) > 1 and prewarm)))
+                    messages = build_rag_messages(query, kept, max_chunks=len(kept), lang=lang, merge=not use_pipelined)
                 llm_req_body = json.dumps(
                     {
                         "messages": messages,
-                        "max_tokens": max_tokens + 128,
+                        "max_tokens": max_tokens + 80,
                         "temperature": 0.25,
                         "top_p": 0.9,
                         "min_p": 0.05,
@@ -1999,7 +2102,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
         lang = body.get("lang", "cs")
         use_llm_filter = bool(body.get("llm_filter", True))
         reranker_key = str(body.get("reranker", "mmbert")).strip().lower()
-        prewarm = bool(body.get("prewarm", True))
+        prewarm = True
         history = body.get("history") if isinstance(body.get("history"), list) else []
         selected_reranker_name = RERANKERS.get(reranker_key, RERANKERS["mmbert"])["name"]
         is_cs = lang == "cs" or (lang != "en" and looks_czech(query))
@@ -2021,15 +2124,26 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                     )
                     self.wfile.flush()
 
-                    prefiller: PipelinedPrefiller | None = None
-                    if prewarm:
-                        prefiller = PipelinedPrefiller(is_cs=is_cs, max_keep=rag_chunks, history=history)
+                    prefiller = PipelinedPrefiller(is_cs=is_cs, max_keep=rag_chunks, history=history) if prewarm else None
+                    if prefiller is not None:
                         prefiller.start()
                     with RERANK_LOCK:
-                        def on_rerank_prog(done_n: int, total_n: int) -> None:
+                        prewarm_notified = False
+
+                        def on_rerank_prog(done_n: int, tot_n: int, cid_i=None, sc_i=None, kept_i=None) -> None:
+                            nonlocal prewarm_notified
                             try:
+                                payload = {'phase': 'filtering', 'scored': done_n, 'candidates': tot_n, 'model': selected_reranker_name}
+                                if cid_i is not None and sc_i is not None:
+                                    payload['chunk_id'] = cid_i
+                                    payload['score'] = round(float(sc_i), 4)
+                                    payload['kept'] = bool(kept_i)
+                                if prewarm_t is not None and not prewarm_t.is_alive() and not prewarm_notified:
+                                    prewarm_notified = True
+                                    payload['prewarm_done'] = True
+                                    payload['overlap_saved_ms'] = round(float(prewarm_res.get('ms', 0.0)), 1)
                                 self.wfile.write(
-                                    f"data: {json.dumps({'phase': 'filtering', 'scored': done_n, 'candidates': total_n, 'model': selected_reranker_name})}\n\n".encode("utf-8")
+                                    f"data: {json.dumps(payload)}\n\n".encode("utf-8")
                                 )
                                 self.wfile.flush()
                             except Exception:
@@ -2042,12 +2156,11 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                             lang=lang,
                             reranker_key=reranker_key,
                             progress_cb=on_rerank_prog,
-                            on_pass_cb=(prefiller.push if prefiller is not None else None),
+                            on_pass_cb=prefiller.push if prefiller is not None else None,
                         )
                     overlap_saved_ms = 0.0
                     if prefiller is not None:
-                        prefill_ms = prefiller.stop()
-                        overlap_saved_ms = round(min(filter_ms, prefill_ms), 1)
+                        overlap_saved_ms = round(min(filter_ms, prefiller.stop()), 1)
                     self.wfile.write(
                         f"data: {json.dumps({'phase': 'filtered', 'candidates': cand_count, 'kept': len(kept), 'kept_ids': [c.get('id') for c in kept], 'filter_scores': filter_scores, 'filter_ms': filter_ms, 'overlap_saved_ms': overlap_saved_ms, 'model': filter_model})}\n\n".encode("utf-8")
                     )
@@ -2071,12 +2184,13 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                     self.wfile.flush()
                     return
 
+                use_pipelined = use_llm_filter and len(chunks) > 1 and prewarm
                 if history:
                     messages, new_chunk_ids, reused_chunk_ids = build_chat_messages(
-                        history, query, kept, max_chunks=len(kept), lang=lang, merge=(not (use_llm_filter and len(chunks) > 1 and prewarm))
+                        history, query, kept, max_chunks=len(kept), lang=lang, merge=not use_pipelined
                     )
                 else:
-                    messages = build_rag_messages(query, kept, max_chunks=len(kept), lang=lang, merge=(not (use_llm_filter and len(chunks) > 1 and prewarm)))
+                    messages = build_rag_messages(query, kept, max_chunks=len(kept), lang=lang, merge=not use_pipelined)
                     new_chunk_ids = [int(c["id"]) for c in kept if c.get("id") is not None]
                     reused_chunk_ids = []
                 if new_chunk_ids or reused_chunk_ids:
@@ -2087,7 +2201,7 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                 llm_req_body = json.dumps(
                     {
                         "messages": messages,
-                        "max_tokens": max_tokens + 128,
+                        "max_tokens": max_tokens + 80,
                         "temperature": 0.25,
                         "top_p": 0.9,
                         "min_p": 0.05,
@@ -2137,9 +2251,10 @@ class VectorAPIHandler(BaseHTTPRequestHandler):
                                     )
                                     self.wfile.flush()
                                 delta = chunk_obj.get("choices", [{}])[0].get("delta", {})
-                                if delta.get("reasoning_content"):
+                                rc = delta.get("reasoning_content")
+                                if rc:
                                     reasoning_tokens += 1
-                                    self.wfile.write(f"data: {json.dumps({'phase': 'thinking', 'tokens': reasoning_tokens})}\n\n".encode("utf-8"))
+                                    self.wfile.write(f"data: {json.dumps({'phase': 'thinking', 'tokens': reasoning_tokens, 'token': rc})}\n\n".encode("utf-8"))
                                     self.wfile.flush()
                                 token = delta.get("content")
                                 if token:

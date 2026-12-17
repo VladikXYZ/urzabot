@@ -122,6 +122,7 @@ def main() -> None:
     parser.add_argument("--ancap", default="texts/ancap_full.json")
     parser.add_argument("--anag", default="texts/anag_full.json")
     parser.add_argument("--arts", default="texts/arts_full.json")
+    parser.add_argument("--recompute", action="store_true", help="Force recomputing PCA and binary stores even if prebuilt files exist")
     args = parser.parse_args()
 
     t0 = time.perf_counter()
@@ -129,90 +130,144 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    all_records: list[dict] = []
-    cs_list: list[np.ndarray] = []
-    print(f"Loading Czech sources from {real_dir}/...", flush=True)
-    for category, ctype, stem, cat_idx in SOURCES:
-        recs, vcs = load_source_cs(real_dir, category, ctype, stem, cat_idx)
-        all_records.extend(recs)
-        cs_list.append(vcs)
+    prebuilt_files = (
+        "embeddings_f16.npy",
+        "manifest.json",
+        "map_points.bin",
+        "map_titles.json",
+        "payloads.bin",
+        "payloads_idx.npy",
+        "pca_basis.json",
+    )
+    use_prebuilt = (not args.recompute) and all((real_dir / f).is_file() for f in prebuilt_files)
+    cat_names = [s[0] for s in SOURCES]
 
-    vecs_cs = np.vstack(cs_list)
-    del cs_list
-    n = len(all_records)
-    dim = int(vecs_cs.shape[1])
-    print(f"Total chunks: {n:,} | dim={dim}", flush=True)
+    if use_prebuilt:
+        print(f"Using prebuilt bundle from {real_dir}/ (skipping PCA & binary rebuild)...", flush=True)
+        manifest = json.loads((real_dir / "manifest.json").read_text(encoding="utf-8"))
+        n_manifest = int(manifest["total"])
+        vecs_cs = np.load(real_dir / "embeddings_f16.npy", mmap_mode="r")
+        idx_arr = np.load(real_dir / "payloads_idx.npy", mmap_mode="r")
+        pts = np.fromfile(
+            real_dir / "map_points.bin",
+            dtype=np.dtype([("id", "<i4"), ("x", "<f4"), ("y", "<f4"), ("cat", "<u4")]),
+        )
+        titles_meta = json.loads((real_dir / "map_titles.json").read_text(encoding="utf-8"))
+        n = int(len(pts))
+        dim = int(vecs_cs.shape[1])
+        assert n == n_manifest, f"Mismatch between map_points ({n}) and manifest ({n_manifest})"
+        assert vecs_cs.shape == (n, dim) and vecs_cs.dtype == np.float16, f"Bad embeddings shape/dtype: {vecs_cs.shape} {vecs_cs.dtype}"
+        assert idx_arr.shape == (n, 2), f"Bad payloads_idx shape: {idx_arr.shape}"
+        assert len(titles_meta.get("idx", [])) == n, f"Bad map_titles idx len: {len(titles_meta.get('idx', []))}"
 
-    print("Computing 2D PCA projection (CS)...", flush=True)
-    pca_x, pca_y, basis_cs = compute_pca_2d(vecs_cs)
-    print(f"  CS PCA variance: PC1={basis_cs['var'][0]*100:.1f}%, PC2={basis_cs['var'][1]*100:.1f}%", flush=True)
-
-    # 1. Write binary payload store + offset index + binary map points + deduplicated map titles
-    print("Writing binary payload store (payloads.bin + payloads_idx.npy + map_points.bin + map_titles.json)...", flush=True)
-    t_bin = time.perf_counter()
-    payload_path = out_dir / "payloads.bin"
-    idx_path = out_dir / "payloads_idx.npy"
-    map_bin_path = out_dir / "map_points.bin"
-    map_titles_path = out_dir / "map_titles.json"
-
-    offsets = np.empty((n, 2), dtype=np.uint64)
-    titles_map: dict[tuple[str, str], int] = {}
-    title_idx_list: list[int] = []
-    cat_offsets: dict[str, int] = {}
-    pos = 0
-    with payload_path.open("wb") as pf, map_bin_path.open("wb") as mf:
-        for i, c in enumerate(all_records):
-            cat = c["_category"]
-            if cat not in cat_offsets:
-                cat_offsets[cat] = i
-            ctype = c["_ctype"]
-            cat_idx = c["_cat_idx"]
-            src = str(c.get("source", "") or c.get("url", "") or c.get("src", "") or cat)
-            t_sec = c.get("time")
-            t_sec_int = int(t_sec) if isinstance(t_sec, (int, float)) else None
-            tcs = str(c.get("title_cs", "") or "")
-            ten = str(c.get("title_en", "") or "")
-            tkey = (tcs, ten)
-            if tkey not in titles_map:
-                titles_map[tkey] = len(titles_map)
-            title_idx_list.append(titles_map[tkey])
-            rec = {
-                "id": i,
-                "chunk_id": str(c.get("chunk_id", f"C{i:05d}")),
-                "category": cat,
-                "type": ctype,
-                "src": src,
-                "date": str(c.get("date", "") or ""),
-                "time_sec": t_sec_int,
-                "title_cs": tcs,
-                "subtitle_cs": str(c.get("subtitle_cs", "") or ""),
-                "text_cs": str(c.get("text_cs", "") or ""),
-                "q_cs": str(c.get("q_cs", "") or ""),
-                "title_en": ten,
-                "subtitle_en": str(c.get("subtitle_en", "") or ""),
-                "text_en": str(c.get("text_en", "") or ""),
-                "q_en": str(c.get("q_en", "") or ""),
-                "pca": [round(float(pca_x[i]), 5), round(float(pca_y[i]), 5)],
+        pca_x = pts["x"]
+        pca_y = pts["y"]
+        chunk_cats = [cat_names[int(c)] for c in pts["cat"]]
+        raw_basis = json.loads((real_dir / "pca_basis.json").read_text(encoding="utf-8"))
+        if "components" in raw_basis and "pc1" not in raw_basis:
+            basis_cs = {
+                "mean": raw_basis["mean"],
+                "pc1": raw_basis["components"][0],
+                "pc2": raw_basis["components"][1],
+                "min_x": float(raw_basis["min_xy"][0]),
+                "max_x": float(raw_basis["max_xy"][0]),
+                "min_y": float(raw_basis["min_xy"][1]),
+                "max_y": float(raw_basis["max_xy"][1]),
+                "var": raw_basis.get("var", [0.0, 0.0]),
             }
-            raw = json.dumps(rec, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-            pf.write(raw)
-            offsets[i, 0] = pos
-            offsets[i, 1] = len(raw)
-            pos += len(raw)
+        else:
+            basis_cs = raw_basis
+        if out_dir.resolve() != real_dir.resolve():
+            import shutil
+            for f in prebuilt_files:
+                shutil.copy2(real_dir / f, out_dir / f)
+        print(f"Validated prebuilt bundle: {n:,} chunks | dim={dim}", flush=True)
+    else:
+        all_records: list[dict] = []
+        cs_list: list[np.ndarray] = []
+        print(f"Loading Czech sources from {real_dir}/...", flush=True)
+        for category, ctype, stem, cat_idx in SOURCES:
+            recs, vcs = load_source_cs(real_dir, category, ctype, stem, cat_idx)
+            all_records.extend(recs)
+            cs_list.append(vcs)
 
-            # Binary map point: <iffI (int32 id, float32 x, float32 y, uint32 cat_idx) = 16 bytes
-            mf.write(struct.pack("<iffI", i, float(pca_x[i]), float(pca_y[i]), cat_idx))
+        vecs_cs = np.vstack(cs_list)
+        del cs_list
+        n = len(all_records)
+        dim = int(vecs_cs.shape[1])
+        chunk_cats = [c["_category"] for c in all_records]
+        print(f"Total chunks: {n:,} | dim={dim}", flush=True)
 
-    np.save(idx_path, offsets)
-    titles_table = [[k[0], k[1]] for k in titles_map.keys()]
-    map_titles_path.write_text(
-        json.dumps({"titles": titles_table, "idx": title_idx_list, "cat_offsets": cat_offsets}, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    print(
-        f"  Wrote payloads.bin ({pos / 1e6:.1f} MB) + payloads_idx.npy + map_points.bin ({n * 16 / 1e6:.2f} MB) in {time.perf_counter() - t_bin:.2f}s",
-        flush=True,
-    )
+        print("Computing 2D PCA projection (CS)...", flush=True)
+        pca_x, pca_y, basis_cs = compute_pca_2d(vecs_cs)
+        print(f"  CS PCA variance: PC1={basis_cs['var'][0]*100:.1f}%, PC2={basis_cs['var'][1]*100:.1f}%", flush=True)
+
+        # 1. Write binary payload store + offset index + binary map points + deduplicated map titles
+        print("Writing binary payload store (payloads.bin + payloads_idx.npy + map_points.bin + map_titles.json)...", flush=True)
+        t_bin = time.perf_counter()
+        payload_path = out_dir / "payloads.bin"
+        idx_path = out_dir / "payloads_idx.npy"
+        map_bin_path = out_dir / "map_points.bin"
+        map_titles_path = out_dir / "map_titles.json"
+
+        offsets = np.empty((n, 2), dtype=np.uint64)
+        titles_map: dict[tuple[str, str], int] = {}
+        title_idx_list: list[int] = []
+        cat_offsets: dict[str, int] = {}
+        pos = 0
+        with payload_path.open("wb") as pf, map_bin_path.open("wb") as mf:
+            for i, c in enumerate(all_records):
+                cat = c["_category"]
+                if cat not in cat_offsets:
+                    cat_offsets[cat] = i
+                ctype = c["_ctype"]
+                cat_idx = c["_cat_idx"]
+                src = str(c.get("source", "") or c.get("url", "") or c.get("src", "") or cat)
+                t_sec = c.get("time")
+                t_sec_int = int(t_sec) if isinstance(t_sec, (int, float)) else None
+                tcs = str(c.get("title_cs", "") or "")
+                ten = str(c.get("title_en", "") or "")
+                tkey = (tcs, ten)
+                if tkey not in titles_map:
+                    titles_map[tkey] = len(titles_map)
+                title_idx_list.append(titles_map[tkey])
+                rec = {
+                    "id": i,
+                    "chunk_id": str(c.get("chunk_id", f"C{i:05d}")),
+                    "category": cat,
+                    "type": ctype,
+                    "src": src,
+                    "date": str(c.get("date", "") or ""),
+                    "time_sec": t_sec_int,
+                    "title_cs": tcs,
+                    "subtitle_cs": str(c.get("subtitle_cs", "") or ""),
+                    "text_cs": str(c.get("text_cs", "") or ""),
+                    "q_cs": str(c.get("q_cs", "") or ""),
+                    "title_en": ten,
+                    "subtitle_en": str(c.get("subtitle_en", "") or ""),
+                    "text_en": str(c.get("text_en", "") or ""),
+                    "q_en": str(c.get("q_en", "") or ""),
+                    "pca": [round(float(pca_x[i]), 5), round(float(pca_y[i]), 5)],
+                }
+                raw = json.dumps(rec, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                pf.write(raw)
+                offsets[i, 0] = pos
+                offsets[i, 1] = len(raw)
+                pos += len(raw)
+
+                # Binary map point: <iffI (int32 id, float32 x, float32 y, uint32 cat_idx) = 16 bytes
+                mf.write(struct.pack("<iffI", i, float(pca_x[i]), float(pca_y[i]), cat_idx))
+
+        np.save(idx_path, offsets)
+        titles_table = [[k[0], k[1]] for k in titles_map.keys()]
+        map_titles_path.write_text(
+            json.dumps({"titles": titles_table, "idx": title_idx_list, "cat_offsets": cat_offsets}, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        print(
+            f"  Wrote payloads.bin ({pos / 1e6:.1f} MB) + payloads_idx.npy + map_points.bin ({n * 16 / 1e6:.2f} MB) in {time.perf_counter() - t_bin:.2f}s",
+            flush=True,
+        )
 
     has_books = Path(args.ancap).is_file() and Path(args.anag).is_file()
     has_arts = Path(args.arts).is_file()
@@ -292,11 +347,11 @@ def main() -> None:
             with cur.copy(
                 "COPY chunks (id, category, pca_x, pca_y, embedding) FROM STDIN"
             ) as copy:
-                for i, c in enumerate(all_records):
+                for i in range(n):
                     copy.write_row(
                         (
                             i,
-                            c["_category"],
+                            chunk_cats[i],
                             float(pca_x[i]),
                             float(pca_y[i]),
                             format_vec(vecs_cs[i]),

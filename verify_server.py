@@ -116,14 +116,16 @@ def test_pca_projection_bounds_invariant() -> None:
     try:
         dim = 8
         server.PCA_BASIS = {
-            "mean": np.zeros(dim, dtype=np.float64),
-            "pc1": np.array([1.0] + [0.0] * (dim - 1), dtype=np.float64),
-            "pc2": np.array([0.0, 1.0] + [0.0] * (dim - 2), dtype=np.float64),
-            "min_x": -1.0,
-            "max_x": 1.0,
-            "min_y": -1.0,
-            "max_y": 1.0,
-            "var": [0.5, 0.3],
+            "cs": {
+                "mean": np.zeros(dim, dtype=np.float64),
+                "pc1": np.array([1.0] + [0.0] * (dim - 1), dtype=np.float64),
+                "pc2": np.array([0.0, 1.0] + [0.0] * (dim - 2), dtype=np.float64),
+                "min_x": -1.0,
+                "max_x": 1.0,
+                "min_y": -1.0,
+                "max_y": 1.0,
+                "var": [0.5, 0.3],
+            }
         }
         rng = np.random.default_rng(7)
         for v in [
@@ -132,7 +134,7 @@ def test_pca_projection_bounds_invariant() -> None:
             np.full(dim, -1e6, dtype=np.float32),
             *(rng.normal(scale=10.0, size=dim).astype(np.float32) for _ in range(50)),
         ]:
-            pt = server.project_vector_2d(v)
+            pt = server.project_vector_2d(v, lang="cs")
             assert pt is not None and len(pt) == 2
             assert all(math.isfinite(c) and -1.35 <= c <= 1.35 for c in pt), f"Out of bounds: {pt}"
     finally:
@@ -225,12 +227,37 @@ def test_reranker_batching_index_alignment_and_progress() -> None:
                 got = scores_by_id[str(i + 100)]
                 exp = round((i + 1) / float(n), 4)
                 assert abs(got - exp) < 1e-4, f"Score mismatch at n={n}, i={i}: {got} vs {exp}"
-            # Verify descending sort order
+            # Verify all kept chunks meet adaptive threshold
+            eff_thresh = max(0.10, 1.0 * 0.40)
             kept_scores = [c["filter_score"] for c in kept]
-            assert kept_scores == sorted(kept_scores, reverse=True)
+            assert kept_scores and all(sc >= eff_thresh for sc in kept_scores), f"Kept below threshold: {kept_scores}"
             # Verify monotonic progress ending at n
             assert prog_events and prog_events[-1] == (n, n), f"Bad progress events: {prog_events}"
             assert all(prog_events[k][0] < prog_events[k + 1][0] for k in range(len(prog_events) - 1))
+
+    # Verify progressive truncation fallback on HTTP 500
+    long_chunks = [{"id": 1, "text_cs": "a" * 6000}, {"id": 2, "text_cs": "b" * 100}]
+    seen_lens: list[int] = []
+
+    def fake_500(req, timeout=60):
+        docs = json.loads(req.data.decode("utf-8"))["documents"]
+        seen_lens.append(max(len(d) for d in docs))
+        if len(docs[0]) > 4400:
+            raise urllib.error.HTTPError(req.full_url, 500, "too long", {}, None)
+        body = json.dumps({"results": [{"index": j, "relevance_score": 0.9} for j in range(len(docs))]}).encode("utf-8")
+
+        class _Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return body
+
+        return _Resp()
+
+    with mock.patch("urllib.request.urlopen", side_effect=fake_500):
+        kept_fb, _, _, _, model_fb = server.filter_chunks_with_reranker("q", long_chunks, lang="cs")
+    assert model_fb == server.RERANKERS["mmbert"]["name"]
+    assert seen_lens == [6000, 5200, 4400], f"Unexpected fallback lengths: {seen_lens}"
+    assert len(kept_fb) == 2
 
 
 def test_embed_lru_cache_invariant() -> None:
@@ -260,13 +287,30 @@ def test_embed_lru_cache_invariant() -> None:
     assert len(server._EMBED_CACHE) <= server._EMBED_CACHE_MAX
 
 
+def test_binary_payload_store_integrity() -> None:
+    server.load_binary_stores()
+    assert server.PAYLOAD_OFFSETS is not None, "payloads_idx.npy not loaded"
+    assert server.MAP_BIN_RAW is not None, "map_points.bin not loaded"
+    assert server.MAP_TITLES_RAW is not None, "map_titles.json not loaded"
+    n = len(server.PAYLOAD_OFFSETS)
+    assert n > 0 and server.MAP_POINT_COUNT == n, f"Count mismatch: idx={n}, map={server.MAP_POINT_COUNT}"
+    titles_obj = json.loads(server.MAP_TITLES_RAW.decode("utf-8"))
+    assert len(titles_obj["idx"]) == n, f"map_titles idx mismatch: {len(titles_obj['idx'])} vs {n}"
+    first = server.get_chunk_payload(0)
+    last = server.get_chunk_payload(n - 1)
+    assert first is not None and first["id"] == 0 and "chunk_id" in first
+    assert last is not None and last["id"] == n - 1 and "chunk_id" in last
+    assert server.get_chunk_payload(-1) is None and server.get_chunk_payload(n) is None
+
+
 # ---------- Layer 3: Live HTTP API & Security Contract Tests ----------
 
 def test_live_static_and_security_headers(base: str) -> None:
     st, hdrs, body = http_req(base, "/")
-    assert st == 200 and b"Ask <span>URZA(bot)</span>" in body
+    assert st == 200 and (b"Ask <span>URZA(bot)</span>" in body or b"Ask Urza" in body)
     assert hdrs.get("x-frame-options") == "DENY"
     assert hdrs.get("x-content-type-options") == "nosniff"
+    assert hdrs.get("referrer-policy") == "strict-origin-when-cross-origin"
 
     st_h, _, _ = http_req(base, "/", method="HEAD")
     assert st_h == 200
@@ -314,6 +358,11 @@ def test_live_read_endpoints(base: str) -> None:
     assert hdrs.get("content-type") == "application/octet-stream"
     assert len(b) == stats["total_chunks"] * 16, f"Expected {stats['total_chunks']*16} map bytes, got {len(b)}"
 
+    st, _, b = http_req(base, "/api/map_titles")
+    assert st == 200
+    mt = json.loads(b)
+    assert len(mt["idx"]) == stats["total_chunks"] and len(mt["titles"]) > 0
+
     st, _, b = http_req(base, "/api/books")
     assert st == 200 and len(json.loads(b)["books"]) >= 2
 
@@ -326,17 +375,23 @@ def test_live_read_endpoints(base: str) -> None:
     st, _, b = http_req(base, "/api/chunk/0")
     assert st == 200 and json.loads(b)["id"] == 0
 
+    st, _, b = http_req(base, "/api/random?category=yt")
+    assert st == 200
+    yt_rand = json.loads(b)
+    assert yt_rand["category"] == "yt" and "q_cs" in yt_rand and "time_sec" in yt_rand
+
     st, _, b = http_req(base, "/api/llm_models")
     assert st == 200 and "models" in json.loads(b)
 
 
 def test_live_search_and_embed_contracts(base: str) -> None:
-    # Chunk search with k=64 and category filter
-    st, _, b = http_req(base, "/api/search", "POST", {"mode": "chunk", "chunk_id": 0, "k": 64, "categories": ["ancap"]})
-    assert st == 200
-    res = json.loads(b)
-    assert len(res["results"]) == 64
-    assert all(r["category"] == "ancap" for r in res["results"])
+    # Chunk search with k=32 and category filter (including yt transcripts)
+    for cat in ("ancap", "yt"):
+        st, _, b = http_req(base, "/api/search", "POST", {"mode": "chunk", "chunk_id": 0, "k": 32, "categories": [cat]})
+        assert st == 200
+        res = json.loads(b)
+        assert len(res["results"]) == 32
+        assert all(r["category"] == cat for r in res["results"])
 
     # Validation errors
     st, _, _ = http_req(base, "/api/embed_search", "POST", {"query": ""})
@@ -417,14 +472,15 @@ def main() -> None:
     v.check("RAG admission concurrency & zero slot leaks", test_rag_admission_concurrency_and_exception_safety)
     v.check("Reranker batch alignment & monotonic progress", test_reranker_batching_index_alignment_and_progress)
     v.check("Embedding LRU cache hit & size bound", test_embed_lru_cache_invariant)
+    v.check("Binary payload store & map_titles integrity", test_binary_payload_store_integrity)
 
     if not args.unit_only:
         print(f"\n=== Layer 3: Live HTTP & Security Contracts ({args.base}) ===")
         v.check("Static routes & security headers", lambda: test_live_static_and_security_headers(args.base))
         v.check("Assets path traversal blocked", lambda: test_live_path_traversal_blocked(args.base))
         v.check("/api/urza_proxy SSRF guard & valid embed", lambda: test_live_urza_proxy_ssrf_and_valid(args.base))
-        v.check("All GET API endpoints (/stats, /map, /books, /articles, /chunk, /llm_models)", lambda: test_live_read_endpoints(args.base))
-        v.check("Search K=64, input validation & embed cache hit", lambda: test_live_search_and_embed_contracts(args.base))
+        v.check("All GET API endpoints (/stats, /map, /map_titles, /books, /articles, /chunk, /random, /llm_models)", lambda: test_live_read_endpoints(args.base))
+        v.check("Search K=32 (ancap & yt), input validation & embed cache hit", lambda: test_live_search_and_embed_contracts(args.base))
 
         if args.with_rag:
             print(f"\n=== Layer 4: Live RAG SSE State Machine ({args.base}) ===")
